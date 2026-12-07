@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Search, Workflow, Sparkles, Radio, Star, FileClock, Settings, BarChart3,
+  Search, Workflow, Sparkles, Radio, Bookmark, FileClock, Settings, BarChart3,
   GitCompare, History, PanelLeftClose, PanelLeftOpen, Sun, Moon, Contrast,
-  FolderOpen, ArrowRight, Menu, X, Cpu, Lock, CheckCircle2, ShieldCheck,
-  ChevronLeft, ChevronRight, Layers
+  FolderOpen, ArrowRight, Menu, X, Cpu, ShieldCheck, UploadCloud,
+  ChevronLeft, ChevronRight, LayoutList, LayoutGrid, Compass
 } from 'lucide-react';
 import {
   AppView,
@@ -16,7 +16,7 @@ import {
   WorkflowDefinition,
 } from './types/omniforge';
 import { I18N, LOCALE_LABELS } from './data/i18n';
-import { STUDIOS, STUDIO_MAP } from './data/studios';
+import { STUDIOS, STUDIO_INDEX_CODE, STUDIO_MAP } from './data/studios';
 import {
   ALL_TOOLS,
   CURATED_MOST_USED_SLUGS,
@@ -38,7 +38,7 @@ import {
   saveSettings,
   toggleFavorite,
 } from './services/storage';
-import { artifactToFile } from './services/download';
+import { artifactToFile, formatBytes } from './services/download';
 import { OfflineBanner } from './components/OfflineBanner';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { UniversalDropZone } from './components/UniversalDropZone';
@@ -50,9 +50,10 @@ import { P2PShareView } from './components/P2PShareView';
 import { SystemPagesView } from './components/SystemPagesView';
 import { StudioIcon } from './components/StudioIcon';
 import { ToolCard } from './components/ToolCard';
-import { StudioHero } from './components/StudioHero';
+import { StudioView } from './components/StudioView';
 import { CountUpStat } from './components/CountUpStat';
 import { QaDashboardView } from './components/QaDashboardView';
+import { EmptyState, SectionHeader, SpecRow } from './components/ui/WorkshopPrimitives';
 
 const TOOLS_PER_PAGE = 16;
 
@@ -124,20 +125,12 @@ export default function App() {
   const [workflowArtifacts, setWorkflowArtifacts] = useState<PipelineArtifact[]>([]);
   const [copilotGoal, setCopilotGoal] = useState<string | undefined>(undefined);
 
-  // Marketplace Home Explore filters & pagination
+  // Home Index filters, view mode & pagination
   const [exploreQuery, setExploreQuery] = useState('');
   const [exploreStudio, setExploreStudio] = useState<StudioId | 'all'>('all');
   const [explorePage, setExplorePage] = useState(1);
-  const [heroCursor, setHeroCursor] = useState<{ x: number; y: number; active: boolean }>({
-    x: 50,
-    y: 25,
-    active: false,
-  });
-
-  // Studio view filters
-  const [studioFilter, setStudioFilter] = useState('');
-  const [studioChip, setStudioChip] = useState<'all' | 'flagship' | 'ai' | 'batch'>('all');
-  const [studioPage, setStudioPage] = useState(1);
+  const [homeIndexLayout, setHomeIndexLayout] = useState<'row' | 'card'>('row');
+  const [workbenchDragging, setWorkbenchDragging] = useState(false);
 
   const [toast, setToast] = useState<string | null>(null);
 
@@ -151,11 +144,15 @@ export default function App() {
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const isDark =
       settings.theme === 'dark' ||
-      settings.theme === 'high-contrast' ||
       (settings.theme === 'system' && prefersDark);
+    root.setAttribute('data-theme', settings.theme);
     root.classList.toggle('dark', isDark);
     root.classList.toggle('high-contrast', settings.theme === 'high-contrast');
     root.classList.toggle('density-compact', settings.density === 'compact');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', isDark ? '#191B1A' : '#F4F1E9');
+    }
   }, [settings.theme, settings.density]);
 
   // Load IndexedDB state
@@ -210,7 +207,7 @@ export default function App() {
       const studio = STUDIO_MAP[view.studioId];
       if (studio) {
         syncHeadMetadata({
-          title: `${studio.name} — Free Local Browser Tools | OmniForge`,
+          title: `${studio.name} — Local Browser Instruments | OmniForge`,
           description: `${studio.definition}`,
           locale: settings.locale,
           robots: 'index,follow',
@@ -219,9 +216,9 @@ export default function App() {
       }
     }
     syncHeadMetadata({
-      title: `OmniForge — ${ALL_TOOLS.length}+ Local-First Browser Tools Across 13 Studios`,
+      title: `OmniForge — ${ALL_TOOLS.length}+ Local-First Digital Utility Instruments`,
       description:
-        'Free, offline-capable, zero-upload browser mega toolbox for PDFs, images, video, audio, data, developer tools, AI utilities, and encrypted workflows.',
+        'Client-side digital utility workshop across 13 studios for PDFs, images, video, audio, data, developer tools, and encrypted workflows.',
       locale: settings.locale,
       robots: 'index,follow',
     });
@@ -336,12 +333,12 @@ export default function App() {
   };
 
   const cycleTheme = () => {
-    const order: UserSettings['theme'][] = ['dark', 'light', 'high-contrast'];
+    const order: UserSettings['theme'][] = ['light', 'dark', 'high-contrast'];
     const idx = order.indexOf(settings.theme);
     updateSettings({ theme: order[(idx + 1) % order.length] });
   };
 
-  // Marketplace Home Explore filtering + ordering (curated flagship first when unfiltered)
+  // Home Index filtering + ordering
   const exploreTools = useMemo(() => {
     let base: ToolDefinition[];
     if (exploreStudio === 'all') {
@@ -373,49 +370,13 @@ export default function App() {
     return exploreTools.slice(start, start + TOOLS_PER_PAGE);
   }, [exploreTools, safeExplorePage]);
 
-  const whatsNewTools = useMemo(() => {
-    const picks = ['ai-remove-background', 'pdf-studio', 'podcast-editor']
+  const featuredShowcaseTools = useMemo(() => {
+    return ['pdf-studio', 'photo-editor', 'csv-studio', 'encrypt-file']
       .map((s) => TOOL_BY_SLUG[s])
       .filter(Boolean);
-    return picks;
   }, []);
 
-  // Studio view derived lists
   const activeStudio = view.type === 'studio' ? STUDIO_MAP[view.studioId] : null;
-  const activeStudioAllTools = useMemo(() => {
-    if (view.type !== 'studio') return [];
-    let list = getToolsByStudio(view.studioId);
-    if (studioChip === 'flagship') list = list.filter((t) => t.isFlagship);
-    if (studioChip === 'ai') list = list.filter((t) => t.isAI);
-    if (studioChip === 'batch') list = list.filter((t) => t.batchSupported);
-    const q = studioFilter.trim().toLowerCase();
-    if (q) {
-      list = list.filter(
-        (t) =>
-          t.name.toLowerCase().includes(q) ||
-          t.description.toLowerCase().includes(q) ||
-          t.shelf.toLowerCase().includes(q)
-      );
-    }
-    return list;
-  }, [view, studioChip, studioFilter]);
-
-  const activeStudioSpotlights = useMemo(() => {
-    if (!activeStudio) return [];
-    return activeStudio.flagshipTools
-      .map((s) => TOOL_BY_SLUG[s])
-      .filter((t): t is ToolDefinition => Boolean(t))
-      .slice(0, 3);
-  }, [activeStudio]);
-
-  const studioPageSize = 18;
-  const totalStudioPages = Math.max(1, Math.ceil(activeStudioAllTools.length / studioPageSize));
-  const safeStudioPage = Math.min(studioPage, totalStudioPages);
-  const pagedStudioTools = useMemo(() => {
-    const start = (safeStudioPage - 1) * studioPageSize;
-    return activeStudioAllTools.slice(start, start + studioPageSize);
-  }, [activeStudioAllTools, safeStudioPage]);
-
   const sidebarCollapsed = settings.sidebarCollapsed;
 
   const renderPaginationButtons = (
@@ -437,19 +398,19 @@ export default function App() {
     }
 
     return (
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
           disabled={page <= 1}
           onClick={() => onChangePage(Math.max(1, page - 1))}
-          className="ot-control inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium disabled:opacity-40"
+          className="of-control inline-flex items-center gap-1 px-2.5 py-1.5 font-mono text-[11px] font-medium disabled:opacity-40"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           <span>Prev</span>
         </button>
         {pages.map((p, idx) =>
           p === 'ellipsis' ? (
-            <span key={`el-${idx}`} className="px-1.5 text-xs text-[var(--text-dim)]">
+            <span key={`el-${idx}`} className="px-1.5 font-mono text-xs text-[var(--text-dim)]">
               …
             </span>
           ) : (
@@ -458,10 +419,10 @@ export default function App() {
               type="button"
               onClick={() => onChangePage(p)}
               aria-current={p === page ? 'page' : undefined}
-              className={`min-w-[30px] rounded-lg border px-2 py-1.5 text-xs font-medium tabular-nums transition ${
+              className={`min-w-[30px] border px-2 py-1.5 font-mono text-[11px] font-medium tabular-nums transition ${
                 p === page
-                  ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
-                  : 'border-[var(--border)] bg-[var(--bg-control)] text-[var(--text-muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent-cta-bg)] text-[var(--accent-cta-text)]'
+                  : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
               }`}
             >
               {p}
@@ -472,7 +433,7 @@ export default function App() {
           type="button"
           disabled={page >= totalPages}
           onClick={() => onChangePage(Math.min(totalPages, page + 1))}
-          className="ot-control inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium disabled:opacity-40"
+          className="of-control inline-flex items-center gap-1 px-2.5 py-1.5 font-mono text-[11px] font-medium disabled:opacity-40"
         >
           <span>Next</span>
           <ChevronRight className="h-3.5 w-3.5" />
@@ -483,62 +444,70 @@ export default function App() {
 
   const renderSidebarContent = () => (
     <div className="flex h-full flex-col justify-between p-3">
-      <div className="space-y-4 overflow-y-auto pr-1">
-        {/* Core Hubs */}
-        <div className="space-y-1">
+      <div className="space-y-5 overflow-y-auto pr-1">
+        {/* Core Workshop Destinations */}
+        <div className="space-y-0.5">
+          {!sidebarCollapsed && (
+            <div className="mb-1.5 px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-dim)]">
+              Workshop
+            </div>
+          )}
           {[
-            { id: 'home', label: strings.home, icon: <Sparkles className="h-4 w-4 text-[var(--accent)]" />, active: view.type === 'home' },
-            { id: 'workflows', label: strings.workflows, icon: <Workflow className="h-4 w-4 text-[#8B7CF6]" />, active: view.type === 'workflows' },
-            { id: 'copilot', label: strings.aiCopilot, icon: <Cpu className="h-4 w-4 text-[#E8739A]" />, active: view.type === 'copilot' },
-            { id: 'p2p', label: strings.p2pShare, icon: <Radio className="h-4 w-4 text-[#34D399]" />, active: view.type === 'p2p' },
-            { id: 'favorites', label: `${strings.favorites}${favorites.length ? ` (${favorites.length})` : ''}`, icon: <Star className="h-4 w-4 text-[var(--rating)]" />, active: view.type === 'favorites' },
-            { id: 'recent', label: strings.recentFiles, icon: <FileClock className="h-4 w-4 text-[#7DD3FC]" />, active: view.type === 'recent' },
+            { id: 'home', label: strings.home, icon: <Compass className="h-3.5 w-3.5" />, active: view.type === 'home' },
+            { id: 'workflows', label: strings.workflows, icon: <Workflow className="h-3.5 w-3.5" />, active: view.type === 'workflows' },
+            { id: 'copilot', label: strings.aiCopilot, icon: <Cpu className="h-3.5 w-3.5" />, active: view.type === 'copilot' },
+            { id: 'p2p', label: strings.p2pShare, icon: <Radio className="h-3.5 w-3.5" />, active: view.type === 'p2p' },
+            { id: 'favorites', label: `${strings.favorites}${favorites.length ? ` (${favorites.length})` : ''}`, icon: <Bookmark className="h-3.5 w-3.5" />, active: view.type === 'favorites' },
+            { id: 'recent', label: strings.recentFiles, icon: <FileClock className="h-3.5 w-3.5" />, active: view.type === 'recent' },
           ].map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => navigateTo({ type: item.id as AppView['type'] } as AppView)}
               title={item.label}
-              className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium transition ${
+              className={`flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-2 text-xs font-medium transition ${
                 item.active
-                  ? 'border border-[var(--border-hover)]/40 bg-[var(--bg-control)] text-[var(--text-primary)]'
-                  : 'border border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]'
+                  ? 'border border-[var(--border-strong)] bg-[var(--bg-control)] text-[var(--text-primary)] font-semibold'
+                  : 'border border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-control)]/60 hover:text-[var(--text-primary)]'
               }`}
             >
-              <span className="shrink-0">{item.icon}</span>
+              <span className={`shrink-0 ${item.active ? 'text-[var(--accent)]' : 'text-[var(--tech-blue)]'}`}>
+                {item.icon}
+              </span>
               {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
             </button>
           ))}
         </div>
 
-        {/* 13 Studios */}
+        {/* 13 Numbered Studios */}
         <div>
           {!sidebarCollapsed && (
-            <div className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
-              {strings.studiosHeading}
+            <div className="mb-1.5 px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-dim)]">
+              Studios (01–13)
             </div>
           )}
           <div className="space-y-0.5">
             {STUDIOS.map((st) => {
               const active = view.type === 'studio' && view.studioId === st.id;
+              const code = STUDIO_INDEX_CODE[st.id] ?? '00';
               return (
                 <button
                   key={st.id}
                   type="button"
-                  onClick={() => {
-                    setStudioFilter('');
-                    setStudioChip('all');
-                    setStudioPage(1);
-                    navigateTo({ type: 'studio', studioId: st.id });
-                  }}
+                  onClick={() => navigateTo({ type: 'studio', studioId: st.id })}
                   title={st.name}
-                  className={`flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs transition ${
+                  className={`flex w-full items-center justify-between rounded-[3px] px-2.5 py-1.5 text-xs transition ${
                     active
-                      ? 'border border-[var(--border-hover)]/40 bg-[var(--bg-control)] font-semibold text-[var(--text-primary)]'
-                      : 'border border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]'
+                      ? 'border border-[var(--border-strong)] bg-[var(--bg-control)] font-semibold text-[var(--text-primary)]'
+                      : 'border border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-control)]/60 hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="flex items-center gap-2 min-w-0">
+                    {!sidebarCollapsed && (
+                      <span className="font-mono text-[10px] text-[var(--text-dim)] tabular-nums shrink-0">
+                        {code}
+                      </span>
+                    )}
                     <span className="shrink-0" style={{ color: st.signatureAccent }}>
                       <StudioIcon name={st.iconName} className="h-3.5 w-3.5" />
                     </span>
@@ -556,33 +525,39 @@ export default function App() {
         </div>
       </div>
 
-      {/* System Links Footer */}
-      <div className="border-t border-[var(--border-soft)] pt-3 space-y-0.5">
+      {/* System Footer */}
+      <div className="border-t border-[var(--border)] pt-3 space-y-0.5">
         {[
           { id: 'compare', label: strings.compareGuides, icon: <GitCompare className="h-3.5 w-3.5" /> },
           { id: 'stats', label: strings.statistics, icon: <BarChart3 className="h-3.5 w-3.5" /> },
-          { id: 'privacy', label: strings.privacyCenter, icon: <ShieldCheck className="h-3.5 w-3.5 text-[#34D399]" /> },
+          { id: 'privacy', label: strings.privacyCenter, icon: <ShieldCheck className="h-3.5 w-3.5 text-[var(--status-ok)]" /> },
           { id: 'changelog', label: strings.changelog, icon: <History className="h-3.5 w-3.5" /> },
           { id: 'settings', label: strings.settings, icon: <Settings className="h-3.5 w-3.5" /> },
-        ].map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => navigateTo({ type: item.id as AppView['type'] } as AppView)}
-            title={item.label}
-            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
-          >
-            <span className="shrink-0">{item.icon}</span>
-            {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-          </button>
-        ))}
+        ].map((item) => {
+          const active = view.type === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => navigateTo({ type: item.id as AppView['type'] } as AppView)}
+              title={item.label}
+              className={`flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 text-xs transition ${
+                active
+                  ? 'bg-[var(--bg-control)] font-semibold text-[var(--text-primary)]'
+                  : 'text-[var(--text-muted)] hover:bg-[var(--bg-control)]/60 hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span className="shrink-0">{item.icon}</span>
+              {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
 
   return (
-    <div className="ot-ambient-shell min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-primary)]">
-      <div className="ot-ambient-glow" aria-hidden="true" />
+    <div className="min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-primary)]">
       <OfflineBanner />
       <UniversalDropZone onRouteFileToTool={handleUniversalFilePick} />
       <CommandPalette
@@ -592,11 +567,13 @@ export default function App() {
         recentTools={recentTools}
         recentFiles={recentFiles}
         onSelectTool={(slug) => openTool(slug, undefined, true)}
+        onNavigateView={navigateTo}
         onLaunchCopilotGoal={(goal) => {
           setCopilotGoal(goal);
           navigateTo({ type: 'copilot' });
         }}
         onReopenRecentFile={handleReopenRecentFile}
+        onChangeTheme={(theme) => updateSettings({ theme })}
       />
 
       <input
@@ -610,15 +587,15 @@ export default function App() {
         }}
       />
 
-      {/* Top Navigation Bar (Obsidian Tide flat layered chrome) */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg-panel)]/92 backdrop-blur-md">
+      {/* Editorial-Industrial Masthead Bar */}
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg-page)]">
         <div className="flex h-14 items-center justify-between gap-3 px-4">
           {/* Left: Brand & Collapse */}
           <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen((v) => !v)}
-              className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-control)] lg:hidden"
+              className="rounded-[3px] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-control)] lg:hidden"
               aria-label="Toggle studio menu"
             >
               {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -626,7 +603,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => updateSettings({ sidebarCollapsed: !sidebarCollapsed })}
-              className="hidden rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-control)] lg:inline-flex"
+              className="hidden rounded-[3px] p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-control)] lg:inline-flex"
               aria-label="Collapse studio rail"
             >
               {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
@@ -634,16 +611,15 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigateTo({ type: 'home' })}
-              className="flex items-center gap-2 whitespace-nowrap shrink-0"
+              className="flex items-center gap-2.5 whitespace-nowrap shrink-0"
             >
-              <img src="/icon.svg" alt="OmniForge logo" className="h-7 w-7 rounded-lg" />
-              <span className="font-display text-base font-bold tracking-tight text-[var(--text-primary)]">
+              <img src="/icon.svg" alt="OmniForge mark" className="h-7 w-7 rounded-[3px] border border-[var(--border)]" />
+              <span className="font-display text-lg font-semibold tracking-tight text-[var(--text-primary)]">
                 OmniForge
               </span>
             </button>
-            <span className="hidden md:inline-flex xl:hidden items-center gap-1 text-[11px] font-medium text-[var(--text-muted)]">
-              <span>·</span>
-              <span>Free ($0, zero uploads)</span>
+            <span className="hidden xl:inline font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-dim)] border-l border-[var(--border)] pl-2.5">
+              Workshop · {ALL_TOOLS.length} Tools
             </span>
           </div>
 
@@ -651,13 +627,13 @@ export default function App() {
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="hidden sm:flex flex-1 max-w-xl items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-control)] px-3.5 py-1.5 text-xs text-[var(--text-muted)] transition hover:border-[var(--border-hover)]"
+            className="hidden sm:flex min-w-0 flex-1 max-w-xl items-center justify-between border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-1.5 text-xs text-[var(--text-muted)] transition hover:border-[var(--border-strong)]"
           >
             <span className="flex items-center gap-2 truncate">
               <Search className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
               <span className="truncate">{strings.searchPlaceholder}</span>
             </span>
-            <kbd className="ml-2 rounded border border-[var(--border)] bg-[var(--bg-card)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)] shrink-0">
+            <kbd className="ml-2 border border-[var(--border)] bg-[var(--bg-control)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)] shrink-0">
               ⌘K
             </kbd>
           </button>
@@ -667,7 +643,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="rounded-xl p-2 text-[var(--text-muted)] hover:bg-[var(--bg-control)] sm:hidden"
+              className="rounded-[3px] p-2 text-[var(--text-muted)] hover:bg-[var(--bg-control)] sm:hidden"
               aria-label="Open search"
             >
               <Search className="h-4 w-4" />
@@ -675,7 +651,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="ot-cta inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0"
+              className="of-cta inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0"
             >
               <FolderOpen className="h-3.5 w-3.5" />
               <span className="hidden md:inline">{strings.openFile}</span>
@@ -685,7 +661,7 @@ export default function App() {
               type="button"
               onClick={cycleTheme}
               title={`Theme: ${settings.theme} (click to cycle)`}
-              className="ot-control rounded-xl p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0"
+              className="of-control p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0"
               aria-label="Cycle theme"
             >
               {settings.theme === 'dark' ? (
@@ -699,7 +675,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigateTo({ type: 'settings' })}
-              className="ot-control rounded-xl p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0"
+              className="of-control p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0"
               aria-label="Settings"
             >
               <Settings className="h-4 w-4" />
@@ -708,10 +684,10 @@ export default function App() {
         </div>
       </header>
 
-      <div className="relative z-10 flex flex-1">
+      <div className="relative flex flex-1">
         {/* Desktop Collapsible Rail */}
         <aside
-          className={`hidden lg:block shrink-0 border-r border-[var(--border)] bg-[var(--bg-panel)]/75 backdrop-blur transition-all ${
+          className={`hidden lg:block shrink-0 border-r border-[var(--border)] bg-[var(--bg-panel)] transition-all ${
             sidebarCollapsed ? 'w-16' : 'w-60'
           }`}
         >
@@ -722,7 +698,7 @@ export default function App() {
         {mobileNavOpen && (
           <div className="fixed inset-0 z-40 flex lg:hidden">
             <div
-              className="fixed inset-0 bg-black/65"
+              className="fixed inset-0 bg-black/50"
               onClick={() => setMobileNavOpen(false)}
             />
             <aside className="relative z-10 h-full w-64 overflow-y-auto border-r border-[var(--border)] bg-[var(--bg-panel)]">
@@ -732,367 +708,495 @@ export default function App() {
         )}
 
         {/* Main Workspace Canvas */}
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="ot-page-enter mx-auto max-w-[1440px] space-y-8" key={view.type}>
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:px-10">
+          <div className="of-page-enter mx-auto max-w-[1380px] space-y-10" key={view.type}>
             {toast && (
               <div
                 role="status"
-                className="flex items-center justify-between rounded-xl border border-[var(--accent)]/40 bg-[var(--bg-card)] px-4 py-2.5 text-xs font-medium text-[var(--text-primary)]"
+                className="of-sheet flex items-center justify-between border-[var(--accent)] px-4 py-2.5 text-xs font-medium text-[var(--text-primary)]"
               >
-                <span>{toast}</span>
-                <button type="button" onClick={() => setToast(null)} className="ml-4 font-bold text-[var(--accent)]">
+                <span className="font-mono">{toast}</span>
+                <button type="button" onClick={() => setToast(null)} className="ml-4 font-mono font-bold text-[var(--accent)]">
                   ×
                 </button>
               </div>
             )}
 
-            {/* HOME MARKETPLACE DASHBOARD (Obsidian Tide) */}
+            {/* HOME — EDITORIAL UTILITY WORKSHOP */}
             {view.type === 'home' && (
-              <div className="space-y-8">
-                {/* 70 / 30 Marketplace Split on Desktop >= 1200px (xl) */}
-                <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-                  {/* LEFT EXPLORE PANEL (~70% on desktop) */}
-                  <section
-                    ref={explorePanelRef}
-                    onMouseMove={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100;
-                      const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100;
-                      setHeroCursor({ x, y, active: true });
-                    }}
-                    onMouseLeave={() => setHeroCursor((prev) => ({ ...prev, active: false }))}
-                    className="ot-panel relative overflow-hidden p-5 sm:p-7 xl:col-span-8 space-y-6"
-                  >
-                    {/* Desktop cursor-tracking spotlight (respects reduced motion via CSS/opacity) */}
-                    {heroCursor.active && (
-                      <div
-                        className="pointer-events-none hidden xl:block absolute inset-0 transition-opacity duration-300"
-                        style={{
-                          background: `radial-gradient(560px circle at ${heroCursor.x}% ${heroCursor.y}%, rgba(43, 201, 241, 0.08), transparent 60%)`,
-                        }}
-                        aria-hidden="true"
-                      />
-                    )}
-
-                    {/* Explore Header */}
-                    <div className="relative space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--accent)]">
-                          <Lock className="h-3.5 w-3.5" />
-                          <span>{strings.localFirstBadge}</span>
-                          <span className="text-[var(--text-dim)]">·</span>
-                          <span className="text-[var(--text-muted)]">
-                            <CountUpStat value={ALL_TOOLS.length} /> tools across {STUDIOS.length} studios
-                          </span>
-                        </div>
-                        {exploreStudio !== 'all' && STUDIO_MAP[exploreStudio] && (
-                          <button
-                            type="button"
-                            onClick={() => navigateTo({ type: 'studio', studioId: exploreStudio })}
-                            className="ot-link inline-flex items-center gap-1 text-xs font-semibold hover:underline"
-                          >
-                            <span>Open {STUDIO_MAP[exploreStudio].name}</span>
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </button>
-                        )}
+              <div className="space-y-10">
+                {/* 1. Expressive Editorial Hero + Interactive Workbench Dropzone Centerpiece */}
+                <section className="grid grid-cols-1 gap-6 border-b border-[var(--border)] pb-8 xl:grid-cols-12">
+                  {/* Left: Editorial Masthead & Thesis */}
+                  <div className="flex flex-col justify-between space-y-6 xl:col-span-7">
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-dim)]">
+                        <span className="font-semibold text-[var(--status-ok)]">LOCAL-FIRST RUNTIME</span>
+                        <span>/</span>
+                        <span className="tabular-nums">
+                          <CountUpStat value={ALL_TOOLS.length} /> INSTRUMENTS
+                        </span>
+                        <span>/</span>
+                        <span>{STUDIOS.length} STUDIOS</span>
+                        <span>/</span>
+                        <span>ZERO UPLOADS</span>
                       </div>
 
-                      <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-[32px] sm:leading-tight">
-                        Explore OmniForge Tools
+                      <h1 className="font-display text-4xl font-semibold leading-[1.08] tracking-tight text-[var(--text-primary)] sm:text-5xl">
+                        Tools for the work that matters.
                       </h1>
-                      <p className="max-w-2xl text-sm text-[var(--text-muted)]">
+
+                      <p className="max-w-xl text-base leading-relaxed text-[var(--text-muted)]">
                         {strings.heroSubtitle}
                       </p>
+                    </div>
 
-                      {/* Search (~70%) + Studio Filter Dropdown (~25%) */}
-                      <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
-                        <div className="relative flex-[7]">
-                          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
-                          <input
-                            type="search"
-                            aria-label="Search OmniForge tools"
-                            value={exploreQuery}
-                            onChange={(e) => {
-                              setExploreQuery(e.target.value);
-                              setExplorePage(1);
-                            }}
-                            placeholder={`Search ${ALL_TOOLS.length} tools by name, format (PDF, PNG, CSV), or task…`}
-                            className="ot-control w-full rounded-xl py-2.5 pl-10 pr-4 text-sm text-[var(--text-primary)] placeholder-[var(--text-dim)] focus:border-[var(--accent)] focus:outline-none"
-                          />
+                    {/* Quick Launch Strip for Key Disciplines */}
+                    <div className="flex flex-wrap items-center gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="of-cta inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold"
+                      >
+                        <FolderOpen className="h-3.5 w-3.5" />
+                        <span>Open Any File (⌘O)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigateTo({ type: 'workflows' })}
+                        className="of-control inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium"
+                      >
+                        <Workflow className="h-3.5 w-3.5 text-[var(--tech-blue)]" />
+                        <span>Workflow Engine</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigateTo({ type: 'copilot' })}
+                        className="of-control inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        <span>AI Copilot</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Right: Functional Workbench Dropzone Centerpiece */}
+                  <div className="xl:col-span-5">
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setWorkbenchDragging(true);
+                      }}
+                      onDragLeave={() => setWorkbenchDragging(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setWorkbenchDragging(false);
+                        const f = e.dataTransfer.files?.[0];
+                        if (f) handleUniversalFilePick(f);
+                      }}
+                      className={`of-sheet of-draft-grid flex h-full flex-col justify-between border p-5 transition-colors ${
+                        workbenchDragging
+                          ? 'border-[var(--accent)] bg-[var(--bg-control)]'
+                          : 'border-[var(--border-strong)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-dim)]">
+                          WORKBENCH 00 / UNIVERSAL INTAKE
+                        </span>
+                        <span className="font-mono text-[10px] text-[var(--status-ok)]">
+                          OFFLINE READY
+                        </span>
+                      </div>
+
+                      <div className="my-5 flex flex-col items-start gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--accent)]">
+                          <UploadCloud className="h-5 w-5" />
                         </div>
+                        <div>
+                          <div className="font-display text-lg font-semibold text-[var(--text-primary)]">
+                            {strings.dropAnything}
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                            {strings.dropSubtitle}
+                          </p>
+                        </div>
+                      </div>
 
-                        <div className="flex-[3] min-w-[170px]">
-                          <select
-                            aria-label="Filter by studio category"
-                            value={exploreStudio}
-                            onChange={(e) => {
-                              setExploreStudio(e.target.value as StudioId | 'all');
-                              setExplorePage(1);
-                            }}
-                            className="ot-control w-full rounded-xl px-3 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-                          >
-                            <option value="all">All studios ({ALL_TOOLS.length})</option>
-                            {STUDIOS.map((st) => (
-                              <option key={st.id} value={st.id}>
-                                {st.shortName} ({getToolsByStudio(st.id).length})
-                              </option>
+                      <div className="space-y-3 border-t border-[var(--border)] pt-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap gap-1">
+                            {['PDF', 'PNG/SVG', 'MP4', 'WAV', 'CSV/JSON', '.ENC'].map((fmt) => (
+                              <span key={fmt} className="of-key px-1.5 py-0.5 text-[10px]">
+                                {fmt}
+                              </span>
                             ))}
-                          </select>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="of-link inline-flex items-center gap-1 font-mono text-xs font-semibold hover:underline"
+                          >
+                            <span>Browse disk</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </div>
                     </div>
+                  </div>
+                </section>
 
-                    {/* 4-across Marketplace Card Grid (4 desktop / 2 tablet / 1 mobile) */}
-                    {pagedExploreTools.length === 0 ? (
-                      <div className="ot-card p-8 text-center space-y-3">
-                        <p className="text-sm text-[var(--text-muted)]">
-                          No tools matched “{exploreQuery}”. Try clearing the filter or let AI Copilot compose a multi-step pipeline.
-                        </p>
-                        <div className="flex flex-wrap justify-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setExploreQuery('');
-                              setExploreStudio('all');
-                              setExplorePage(1);
-                            }}
-                            className="ot-control rounded-xl px-3.5 py-2 text-xs font-medium"
-                          >
-                            Reset filters
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCopilotGoal(exploreQuery);
-                              navigateTo({ type: 'copilot' });
-                            }}
-                            className="ot-cta rounded-xl px-3.5 py-2 text-xs font-semibold"
-                          >
-                            Plan with AI Copilot
-                          </button>
+                {/* 2. Featured Flagship Instruments (Asymmetric 4-bench showcase) */}
+                <section className="space-y-4" aria-label="Primary Workshop Instruments">
+                  <SectionHeader
+                    indexCode="01"
+                    eyebrow="Primary Instruments"
+                    title="Core workshop benches"
+                    subtitle="Direct-entry studios running WebAssembly, Web Crypto, and Canvas DSP locally."
+                  />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {featuredShowcaseTools.map((t, idx) => (
+                      <ToolCard
+                        key={t.slug}
+                        tool={t}
+                        index={idx}
+                        spotlight
+                        isFavorite={favorites.includes(t.slug)}
+                        onOpenTool={(slug) => openTool(slug, undefined, true)}
+                        onToggleFavorite={handleToggleFavorite}
+                      />
+                    ))}
+                  </div>
+                </section>
+
+                {/* 3. Main Split: Numbered Editorial Tool Index (8 cols) + Operational Capabilities Rail (4 cols) */}
+                <div className="grid grid-cols-1 gap-8 xl:grid-cols-12">
+                  {/* LEFT: Numbered Editorial Tool Index */}
+                  <section ref={explorePanelRef} className="space-y-5 xl:col-span-8">
+                    <SectionHeader
+                      indexCode="02"
+                      eyebrow="Catalog Index"
+                      title="All instruments"
+                      action={
+                        <div className="flex items-center gap-2">
+                          {exploreStudio !== 'all' && STUDIO_MAP[exploreStudio] && (
+                            <button
+                              type="button"
+                              onClick={() => navigateTo({ type: 'studio', studioId: exploreStudio })}
+                              className="of-link inline-flex items-center gap-1 font-mono text-xs font-semibold hover:underline mr-2"
+                            >
+                              <span>Open {STUDIO_MAP[exploreStudio].shortName}</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                          <div className="flex border border-[var(--border)] bg-[var(--bg-card)]">
+                            <button
+                              type="button"
+                              onClick={() => setHomeIndexLayout('row')}
+                              aria-label="Numbered index view"
+                              className={`p-1.5 ${homeIndexLayout === 'row' ? 'bg-[var(--bg-control)] text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}
+                            >
+                              <LayoutList className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setHomeIndexLayout('card')}
+                              aria-label="Grid card view"
+                              className={`border-l border-[var(--border)] p-1.5 ${homeIndexLayout === 'card' ? 'bg-[var(--bg-control)] text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}
+                            >
+                              <LayoutGrid className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="of-grid-gap relative grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4">
-                        {pagedExploreTools.map((tool, idx) => (
-                          <ToolCard
-                            key={tool.slug}
-                            tool={tool}
-                            index={idx}
-                            isFavorite={favorites.includes(tool.slug)}
-                            onOpenTool={(slug) => openTool(slug, undefined, true)}
-                            onToggleFavorite={handleToggleFavorite}
-                          />
-                        ))}
-                      </div>
-                    )}
+                      }
+                    />
 
-                    {/* Results Count & Pagination */}
-                    <div className="relative flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-soft)] pt-4">
-                      <div className="text-xs text-[var(--text-muted)] tabular-nums">
-                        {exploreTools.length} results · Page {safeExplorePage} of {totalExplorePages}
+                    {/* Search + Studio Filter */}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <div className="relative flex-[7]">
+                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-dim)]" />
+                        <input
+                          type="search"
+                          aria-label="Search OmniForge tools"
+                          value={exploreQuery}
+                          onChange={(e) => {
+                            setExploreQuery(e.target.value);
+                            setExplorePage(1);
+                          }}
+                          placeholder={`Filter ${ALL_TOOLS.length} tools by name, format (PDF, PNG, CSV), or operation…`}
+                          className="of-control w-full py-2.5 pl-10 pr-4 text-sm focus:border-[var(--accent)] focus:outline-none"
+                        />
                       </div>
-                      {renderPaginationButtons(safeExplorePage, totalExplorePages, (p) => {
-                        setExplorePage(p);
-                        explorePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      })}
+
+                      <div className="flex-[3] min-w-[180px]">
+                        <select
+                          aria-label="Filter by studio category"
+                          value={exploreStudio}
+                          onChange={(e) => {
+                            setExploreStudio(e.target.value as StudioId | 'all');
+                            setExplorePage(1);
+                          }}
+                          className="of-control w-full px-3 py-2.5 text-sm focus:border-[var(--accent)] focus:outline-none"
+                        >
+                          <option value="all">All studios ({ALL_TOOLS.length})</option>
+                          {STUDIOS.map((st) => (
+                            <option key={st.id} value={st.id}>
+                              {STUDIO_INDEX_CODE[st.id]} · {st.shortName} ({getToolsByStudio(st.id).length})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Tool Index Content */}
+                    <div className="of-sheet p-4 sm:p-5 space-y-4">
+                      {pagedExploreTools.length === 0 ? (
+                        <EmptyState
+                          icon={Search}
+                          title={`No instruments matched “${exploreQuery}”`}
+                          description="Clear your query or let AI Copilot compose a multi-step pipeline from your goal."
+                          action={
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setExploreQuery('');
+                                  setExploreStudio('all');
+                                  setExplorePage(1);
+                                }}
+                                className="of-control px-3.5 py-2 text-xs font-medium"
+                              >
+                                Reset filters
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCopilotGoal(exploreQuery);
+                                  navigateTo({ type: 'copilot' });
+                                }}
+                                className="of-cta px-3.5 py-2 text-xs font-semibold"
+                              >
+                                Plan with AI Copilot
+                              </button>
+                            </>
+                          }
+                        />
+                      ) : homeIndexLayout === 'row' ? (
+                        <div className="divide-y divide-[var(--border-soft)]">
+                          {pagedExploreTools.map((tool, idx) => (
+                            <ToolCard
+                              key={tool.slug}
+                              tool={tool}
+                              variant="row"
+                              index={(safeExplorePage - 1) * TOOLS_PER_PAGE + idx}
+                              isFavorite={favorites.includes(tool.slug)}
+                              onOpenTool={(slug) => openTool(slug, undefined, true)}
+                              onToggleFavorite={handleToggleFavorite}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="of-grid-gap grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                          {pagedExploreTools.map((tool, idx) => (
+                            <ToolCard
+                              key={tool.slug}
+                              tool={tool}
+                              variant="card"
+                              index={(safeExplorePage - 1) * TOOLS_PER_PAGE + idx}
+                              isFavorite={favorites.includes(tool.slug)}
+                              onOpenTool={(slug) => openTool(slug, undefined, true)}
+                              onToggleFavorite={handleToggleFavorite}
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
+                        <div className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+                          {exploreTools.length} instruments · Page {safeExplorePage} of {totalExplorePages}
+                        </div>
+                        {renderPaginationButtons(safeExplorePage, totalExplorePages, (p) => {
+                          setExplorePage(p);
+                          explorePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        })}
+                      </div>
                     </div>
                   </section>
 
-                  {/* RIGHT CONTEXT COLUMN (~30% Desktop only >= 1200px) */}
-                  <aside className="hidden xl:flex xl:col-span-4 flex-col gap-5" aria-label="Workspace plan and quick actions">
-                    {/* Free Plan Card */}
-                    <div className="ot-panel p-5 space-y-4">
-                      <div>
-                        <div className="text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
-                          Free plan
+                  {/* RIGHT RAIL: Architecture Specs, Featured Pipeline, Recent Activity */}
+                  <aside className="space-y-6 xl:col-span-4" aria-label="Workshop capabilities and recent activity">
+                    {/* Workshop Architecture Specification */}
+                    <div className="of-sheet p-5 space-y-4">
+                      <div className="border-b border-[var(--border)] pb-3">
+                        <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--tech-blue)]">
+                          SPECIFICATION · CLIENT ENGINE
                         </div>
-                        <h2 className="mt-1 text-xl font-bold text-[var(--text-primary)]">
-                          $0 · No card required
-                        </h2>
-                        <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                          Every studio runs locally in your browser via WebAssembly, Web Crypto, and Web Workers — with zero server uploads.
-                        </p>
+                        <h3 className="mt-1 font-display text-lg font-semibold text-[var(--text-primary)]">
+                          Local Execution Guarantees
+                        </h3>
                       </div>
-
-                      <ul className="space-y-2 border-t border-[var(--border-soft)] pt-3 text-xs text-[var(--text-muted)]">
-                        {[
-                          '0 uploads — bytes never leave this device',
-                          'No accounts, watermarks, or daily limits',
-                          'Works offline as an installable PWA',
-                          'Seamless tool-to-tool pipeline handoffs',
-                        ].map((item) => (
-                          <li key={item} className="flex items-center gap-2">
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      <div className="flex gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          className="ot-cta flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold"
-                        >
-                          <FolderOpen className="h-3.5 w-3.5" />
-                          <span>Drop or Open File (⌘O)</span>
-                        </button>
-                      </div>
+                      <dl>
+                        <SpecRow label="Network Egress" value="0 Bytes" />
+                        <SpecRow label="Processing Engines" value="WASM / Crypto / Canvas" />
+                        <SpecRow label="Persistence" value="IndexedDB (Origin-Local)" />
+                        <SpecRow label="Offline Mode" value="Service Worker PWA" />
+                      </dl>
+                      <button
+                        type="button"
+                        onClick={() => navigateTo({ type: 'privacy' })}
+                        className="of-control flex w-full items-center justify-between px-3 py-2 font-mono text-xs font-medium"
+                      >
+                        <span>Inspect Origin Storage Vault</span>
+                        <ArrowRight className="h-3.5 w-3.5 text-[var(--tech-blue)]" />
+                      </button>
                     </div>
 
-                    {/* Featured Workflow of the Week */}
-                    <div className="ot-panel p-5 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                          Featured workflow
-                        </span>
-                        <Workflow className="h-4 w-4 text-[var(--accent)]" />
+                    {/* Featured Workflow Chain */}
+                    <div className="of-sheet p-5 space-y-3">
+                      <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-dim)]">
+                        <span>FEATURED PIPELINE</span>
+                        <Workflow className="h-3.5 w-3.5 text-[var(--accent)]" />
                       </div>
-                      <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                      <h3 className="font-display text-base font-semibold text-[var(--text-primary)]">
                         Scan → OCR → Merge → Compress
                       </h3>
                       <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                        Convert multi-page scans into a compact, searchable PDF document in one visual batch chain.
+                        Batch-process multi-page scans into a searchable, compressed PDF archive locally.
                       </p>
-                      <div className="flex items-center justify-between border-t border-[var(--border-soft)] pt-3 text-xs">
+                      <div className="flex items-center justify-between border-t border-[var(--border-soft)] pt-3 font-mono text-xs">
                         <button
                           type="button"
                           onClick={() => navigateTo({ type: 'workflows' })}
-                          className="ot-link inline-flex items-center gap-1 font-semibold hover:underline"
+                          className="of-link inline-flex items-center gap-1 font-semibold hover:underline"
                         >
-                          <span>Run it</span>
+                          <span>Launch Workflow</span>
                           <ArrowRight className="h-3.5 w-3.5" />
                         </button>
                         <span className="text-[var(--text-dim)]">{WORKFLOW_TEMPLATES.length} templates</span>
                       </div>
                     </div>
 
-                    {/* What's New (3 highlighted local tools) */}
-                    <div className="ot-panel p-5 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                          What&apos;s new
-                        </span>
-                        <Sparkles className="h-4 w-4 text-[var(--accent)]" />
-                      </div>
-                      <div className="space-y-2.5">
-                        {whatsNewTools.map((t) => (
-                          <button
-                            key={t.slug}
-                            type="button"
-                            onClick={() => openTool(t.slug, undefined, true)}
-                            className="ot-card ot-card-hover flex w-full items-center justify-between p-3 text-left"
-                          >
-                            <div className="min-w-0 pr-2">
-                              <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                                {t.name}
-                              </div>
-                              <div className="truncate text-[11px] text-[var(--text-muted)]">
-                                {STUDIO_MAP[t.studio]?.name}
-                              </div>
-                            </div>
-                            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Bookmarked Tools quick card when present */}
-                    {favorites.length > 0 && (
-                      <div className="ot-panel p-5 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--rating)]">
-                            Bookmarked ({favorites.length})
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => navigateTo({ type: 'favorites' })}
-                            className="ot-link text-xs hover:underline"
-                          >
-                            Manage
-                          </button>
-                        </div>
-                        <div className="space-y-1.5">
-                          {favorites
-                            .map((s) => TOOL_BY_SLUG[s])
-                            .filter(Boolean)
-                            .slice(0, 3)
-                            .map((t) => (
+                    {/* Pinned / Recent Activity */}
+                    {(favorites.length > 0 || recentFiles.length > 0) && (
+                      <div className="of-sheet p-5 space-y-4">
+                        {favorites.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-dim)]">
+                              <span>BOOKMARKED ({favorites.length})</span>
                               <button
-                                key={t.slug}
                                 type="button"
-                                onClick={() => openTool(t.slug, undefined, true)}
-                                className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-control)] hover:text-[var(--text-primary)]"
+                                onClick={() => navigateTo({ type: 'favorites' })}
+                                className="of-link hover:underline"
                               >
-                                <span className="truncate">{t.name}</span>
-                                <ArrowRight className="h-3 w-3 shrink-0" />
+                                View all
                               </button>
-                            ))}
-                        </div>
+                            </div>
+                            <div className="divide-y divide-[var(--border-soft)] border border-[var(--border)] bg-[var(--bg-card)]">
+                              {favorites
+                                .map((s) => TOOL_BY_SLUG[s])
+                                .filter(Boolean)
+                                .slice(0, 4)
+                                .map((t) => (
+                                  <button
+                                    key={t.slug}
+                                    type="button"
+                                    onClick={() => openTool(t.slug, undefined, true)}
+                                    className="flex w-full items-center justify-between px-3 py-2 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-control)]"
+                                  >
+                                    <span className="truncate font-medium">{t.name}</span>
+                                    <ArrowRight className="h-3 w-3 shrink-0 text-[var(--accent)]" />
+                                  </button>
+                                ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {recentFiles.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-dim)]">
+                              <span>RECENT LOCAL FILES</span>
+                              <button
+                                type="button"
+                                onClick={() => navigateTo({ type: 'recent' })}
+                                className="of-link hover:underline"
+                              >
+                                History
+                              </button>
+                            </div>
+                            <div className="divide-y divide-[var(--border-soft)] border border-[var(--border)] bg-[var(--bg-card)]">
+                              {recentFiles.slice(0, 3).map((rf) => (
+                                <button
+                                  key={rf.id}
+                                  type="button"
+                                  onClick={() => handleReopenRecentFile(rf)}
+                                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-[var(--bg-control)]"
+                                >
+                                  <span className="truncate font-medium text-[var(--text-primary)]">
+                                    {rf.name}
+                                  </span>
+                                  <span className="font-mono text-[10px] text-[var(--text-dim)] shrink-0 tabular-nums">
+                                    {formatBytes(rf.size)}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </aside>
                 </div>
 
-                {/* FULL-WIDTH CATEGORIES SECTION (7-across desktop grid) */}
-                <section className="ot-panel p-5 sm:p-7 space-y-5" aria-label="Studio Categories">
-                  <div className="flex flex-wrap items-end justify-between gap-2">
-                    <div>
-                      <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
-                        Categories
-                      </h2>
-                      <p className="mt-1 text-sm text-[var(--text-muted)]">
-                        Select any studio to filter tools above or inspect dedicated studio suites.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setExploreStudio('all');
-                        setExplorePage(1);
-                      }}
-                      className="ot-link text-xs font-medium hover:underline"
-                    >
-                      Show all {ALL_TOOLS.length} tools
-                    </button>
-                  </div>
+                {/* 4. 13 STUDIO DIRECTORY (Numbered Ledger Index) */}
+                <section className="space-y-5" aria-label="13 Studios Directory">
+                  <SectionHeader
+                    indexCode="03"
+                    eyebrow="Studio Directory"
+                    title="Thirteen domain workshops"
+                    subtitle="Every discipline has its own workspace layout, instruments, and pipeline handoffs."
+                  />
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7">
+                  <div className="of-sheet divide-y divide-[var(--border-soft)]">
                     {STUDIOS.map((st) => {
                       const count = getToolsByStudio(st.id).length;
-                      const isSelected = exploreStudio === st.id;
+                      const code = STUDIO_INDEX_CODE[st.id] ?? '00';
                       return (
                         <button
                           key={st.id}
                           type="button"
-                          onClick={() => {
-                            setExploreStudio(isSelected ? 'all' : st.id);
-                            setExplorePage(1);
-                            explorePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                          }}
-                          className={`ot-card ot-card-hover group flex flex-col justify-between p-3.5 text-left ${
-                            isSelected ? 'border-[var(--accent)] bg-[var(--bg-control)]' : ''
-                          }`}
+                          onClick={() => navigateTo({ type: 'studio', studioId: st.id })}
+                          className="group flex w-full flex-wrap items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-[var(--bg-control)]/70"
                         >
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                            <span className="font-mono text-xs font-semibold text-[var(--text-dim)] tabular-nums w-6">
+                              {code}
+                            </span>
                             <span
-                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 transition-transform duration-200 group-hover:translate-x-0.5"
-                              style={{ backgroundColor: st.tileTint, color: st.signatureAccent }}
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] text-[#F4F1E9]"
+                              style={{ backgroundColor: st.tileTint }}
                             >
                               <StudioIcon name={st.iconName} className="h-4 w-4" />
                             </span>
-                            <span className="font-mono text-xs font-semibold text-[var(--text-muted)] tabular-nums">
-                              {count}
-                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-display text-base font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
+                                  {st.name}
+                                </span>
+                              </div>
+                              <p className="truncate text-xs text-[var(--text-muted)]">
+                                {st.tagline}
+                              </p>
+                            </div>
                           </div>
-                          <div className="mt-3">
-                            <div className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                              {st.shortName}
-                            </div>
-                            <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+
+                          <div className="flex items-center gap-4 shrink-0">
+                            <span className="hidden md:inline font-mono text-[11px] text-[var(--text-dim)]">
+                              {st.flagshipTools.slice(0, 2).join(' · ')}
+                            </span>
+                            <span className="of-key px-2 py-0.5 text-[11px] tabular-nums">
                               {count} tools
-                            </div>
+                            </span>
+                            <ArrowRight className="h-4 w-4 text-[var(--text-dim)] group-hover:text-[var(--accent)] transition-colors" />
                           </div>
                         </button>
                       );
@@ -1102,113 +1206,17 @@ export default function App() {
               </div>
             )}
 
-            {/* STUDIO DIRECTORY VIEW (Dedicated Studio Experience with Signature Accent & Spotlights) */}
+            {/* STUDIO DIRECTORY VIEW (13 Individually Composed Studios) */}
             {view.type === 'studio' && activeStudio && (
-              <div
-                className="space-y-6"
-                style={{ '--studio-accent': activeStudio.signatureAccent } as React.CSSProperties}
-              >
-                <StudioHero
-                  studio={activeStudio}
-                  toolCount={getToolsByStudio(view.studioId).length}
-                  aiCount={getToolsByStudio(view.studioId).filter((t) => t.isAI).length}
-                  batchCount={getToolsByStudio(view.studioId).filter((t) => t.batchSupported).length}
-                />
-
-                {/* Sticky Studio Filter Header */}
-                <div className="ot-panel sticky top-14 z-20 flex flex-wrap items-center justify-between gap-3 p-4">
-                  <div className="relative flex-1 min-w-[220px] max-w-md">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
-                    <input
-                      type="search"
-                      value={studioFilter}
-                      onChange={(e) => {
-                        setStudioFilter(e.target.value);
-                        setStudioPage(1);
-                      }}
-                      placeholder={`Filter ${getToolsByStudio(view.studioId).length} tools inside ${activeStudio.shortName}…`}
-                      className="ot-control w-full rounded-xl py-2 pl-9 pr-3 text-xs text-[var(--text-primary)] focus:border-[var(--studio-accent)] focus:outline-none"
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {(
-                      [
-                        { id: 'all', label: 'All Tools' },
-                        { id: 'flagship', label: 'Flagship' },
-                        { id: 'ai', label: 'On-Device AI' },
-                        { id: 'batch', label: 'Batch ZIP' },
-                      ] as const
-                    ).map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          setStudioChip(c.id);
-                          setStudioPage(1);
-                        }}
-                        className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                          studioChip === c.id
-                            ? 'border-[var(--studio-accent)] bg-[var(--bg-control)] text-[var(--text-primary)]'
-                            : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {c.label}
-                      </button>
-                    ))}
-                    <span className="ml-2 font-mono text-xs text-[var(--text-muted)] tabular-nums">
-                      {activeStudioAllTools.length} tools
-                    </span>
-                  </div>
-                </div>
-
-                {/* Spotlight Flagship Row (2-3 oversized studio-accented cards) */}
-                {!studioFilter && studioChip === 'all' && activeStudioSpotlights.length > 0 && (
-                  <section className="space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                      <Layers className="h-3.5 w-3.5" style={{ color: activeStudio.signatureAccent }} />
-                      <span>Spotlight Tools in {activeStudio.shortName}</span>
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                      {activeStudioSpotlights.map((t, idx) => (
-                        <ToolCard
-                          key={`spot-${t.slug}`}
-                          tool={t}
-                          index={idx}
-                          spotlight
-                          studioAccentOverride={activeStudio.signatureAccent}
-                          isFavorite={favorites.includes(t.slug)}
-                          onOpenTool={(slug) => openTool(slug, undefined, true)}
-                          onToggleFavorite={handleToggleFavorite}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                )}
-
-                {/* Studio Tool Catalog Grid + Pagination */}
-                <section className="ot-panel p-5 space-y-5">
-                  <div className="of-grid-gap grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-                    {pagedStudioTools.map((t, idx) => (
-                      <ToolCard
-                        key={t.slug}
-                        tool={t}
-                        index={idx}
-                        studioAccentOverride={activeStudio.signatureAccent}
-                        isFavorite={favorites.includes(t.slug)}
-                        onOpenTool={(slug) => openTool(slug, undefined, true)}
-                        onToggleFavorite={handleToggleFavorite}
-                      />
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-soft)] pt-4">
-                    <div className="text-xs text-[var(--text-muted)] tabular-nums">
-                      {activeStudioAllTools.length} results · Page {safeStudioPage} of {totalStudioPages}
-                    </div>
-                    {renderPaginationButtons(safeStudioPage, totalStudioPages, setStudioPage)}
-                  </div>
-                </section>
-              </div>
+              <StudioView
+                key={activeStudio.id}
+                studio={activeStudio}
+                allTools={getToolsByStudio(view.studioId)}
+                favorites={favorites}
+                onOpenTool={(slug) => openTool(slug, undefined, true)}
+                onToggleFavorite={handleToggleFavorite}
+                renderPagination={renderPaginationButtons}
+              />
             )}
 
             {/* INDIVIDUAL TOOL WORKSPACE VIEW */}
@@ -1295,11 +1303,14 @@ export default function App() {
           </div>
 
           {/* Site Footer */}
-          <footer className="mx-auto mt-12 max-w-[1440px] border-t border-[var(--border)] pt-6 pb-8 text-xs text-[var(--text-muted)]">
+          <footer className="mx-auto mt-14 max-w-[1380px] border-t border-[var(--border)] pt-6 pb-8 text-xs text-[var(--text-muted)]">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <span className="font-semibold text-[var(--text-primary)]">OmniForge</span> ·{' '}
-                {strings.brandTagline} · {ALL_TOOLS.length} client-side tools
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                <span className="font-semibold text-[var(--text-primary)]">OMNIFORGE</span>
+                <span>/</span>
+                <span>{strings.brandTagline}</span>
+                <span>/</span>
+                <span className="tabular-nums">{ALL_TOOLS.length} CLIENT-SIDE INSTRUMENTS</span>
               </div>
               <div className="flex flex-wrap items-center gap-4">
                 <button type="button" onClick={() => navigateTo({ type: 'privacy' })} className="hover:text-[var(--accent)]">
@@ -1318,7 +1329,7 @@ export default function App() {
                   aria-label="Language"
                   value={settings.locale}
                   onChange={(e) => updateSettings({ locale: e.target.value as UserSettings['locale'] })}
-                  className="ot-control rounded-lg px-2 py-1 text-xs"
+                  className="of-control px-2 py-1 text-xs"
                 >
                   {(Object.keys(LOCALE_LABELS) as UserSettings['locale'][]).map((code) => (
                     <option key={code} value={code}>

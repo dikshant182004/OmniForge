@@ -32,13 +32,15 @@ function parseArgs() {
   const changed = args.includes('--changed');
   const onlyArg = args.find((a) => a.startsWith('--only='))?.split('=')[1];
   const studioArg = args.find((a) => a.startsWith('--studio='))?.split('=')[1];
+  const rangeArg = args.find((a) => a.startsWith('--range='))?.split('=')[1];
   const concArg = args.find((a) => a.startsWith('--concurrency='))?.split('=')[1];
-  const concurrency = Math.max(1, Math.min(6, Number(concArg || 4)));
+  const concurrency = Math.max(1, Math.min(6, Number(concArg || 3)));
   return {
     selfTest,
     changed,
     only: onlyArg ? onlyArg.split(',').filter(Boolean) : null,
     studio: studioArg || null,
+    range: rangeArg ? rangeArg.split(':').map(Number) as [number, number] : null,
     concurrency,
   };
 }
@@ -125,7 +127,7 @@ async function runSingleTool(
       const fileInput = page.locator('main input[type="file"]').first();
       await fileInput.waitFor({ state: 'attached', timeout: 5000 });
       await fileInput.setInputFiles(spec.fixtures.map((f) => path.join(FIXTURES_DIR, f)));
-      await page.waitForTimeout(120);
+      await page.waitForTimeout(30);
     }
 
     // Enter password if required
@@ -233,7 +235,7 @@ async function runSingleTool(
 }
 
 async function main() {
-  const { selfTest, changed, only, studio, concurrency } = parseArgs();
+  const { selfTest, changed, only, studio, range, concurrency } = parseArgs();
 
   if (!fs.existsSync(path.resolve(process.cwd(), 'dist/index.html'))) {
     console.log('dist/ missing — building applet first...');
@@ -251,6 +253,9 @@ async function main() {
   } else if (changed) {
     targets = filterChangedTools(QA_REGISTRY);
   }
+  if (range && Number.isFinite(range[0]) && Number.isFinite(range[1])) {
+    targets = targets.slice(range[0], range[1]);
+  }
 
   console.log(`Starting QA harness on ${targets.length} tool(s) (concurrency=${concurrency})...`);
 
@@ -261,10 +266,10 @@ async function main() {
 
   let browser: Browser | null = null;
   const startedAt = Date.now();
-  const watchdog = setTimeout(async () => {
-    console.error('QA runner watchdog timeout (420s) — shutting down Chromium and preview server...');
-    if (browser) await browser.close().catch(() => {});
-    server.kill('SIGKILL');
+  const watchdog = setTimeout(() => {
+    console.error('QA runner watchdog timeout (420s) — force-killing preview server & exiting...');
+    try { server.kill('SIGKILL'); } catch { /* ignore */ }
+    try { void browser?.close(); } catch { /* ignore */ }
     process.exit(1);
   }, 420_000);
   try {
@@ -280,7 +285,7 @@ async function main() {
     let completed = 0;
 
     const worker = async () => {
-      const ctx = await browser!.newContext({ acceptDownloads: true });
+      let ctx = await browser!.newContext({ acceptDownloads: true });
       let page = await ctx.newPage();
       const consoleErrors: string[] = [];
       const externalRequests: string[] = [];
@@ -308,17 +313,40 @@ async function main() {
         while (true) {
           const idx = cursor++;
           if (idx >= targets.length) break;
-          if (runsOnPage >= 35) {
-            await page.close();
+          if (runsOnPage >= 50) {
+            await Promise.race([page.close().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
             page = await ctx.newPage();
             attachListeners(page);
             runsOnPage = 0;
           }
+          const spec = targets[idx];
           const needsFullLoad = runsOnPage === 0;
-          const res = await runSingleTool(page, targets[idx], needsFullLoad, consoleErrors, externalRequests);
+          const timeoutPromise = new Promise<ToolRunResult>((resolve) =>
+            setTimeout(
+              () =>
+                resolve({
+                  slug: spec.slug,
+                  name: spec.name,
+                  studio: spec.studio,
+                  engine: spec.engine,
+                  mode: spec.mode,
+                  status: 'BROKEN',
+                  durationMs: 35000,
+                  summary: 'Hard timeout',
+                  error: 'Tool execution exceeded 35000ms hard watchdog',
+                  consoleErrors: [...consoleErrors],
+                  externalRequests: [...externalRequests],
+                }),
+              35_000
+            )
+          );
+          const res = await Promise.race([
+            runSingleTool(page, spec, needsFullLoad, consoleErrors, externalRequests),
+            timeoutPromise,
+          ]);
           if (res.status !== 'PASS') {
-            // Force a fresh page on next iteration if a tool crashed or errored
-            await page.close();
+            await Promise.race([ctx.close().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+            ctx = await browser!.newContext({ acceptDownloads: true });
             page = await ctx.newPage();
             attachListeners(page);
             runsOnPage = 0;
@@ -334,7 +362,7 @@ async function main() {
           }
         }
       } finally {
-        await ctx.close();
+        await Promise.race([ctx.close().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
       }
     };
 
@@ -343,7 +371,7 @@ async function main() {
     const pass = results.filter((r) => r.status === 'PASS').length;
     const fail = results.filter((r) => r.status === 'FAIL').length;
     const broken = results.filter((r) => r.status === 'BROKEN').length;
-    const missing = selfTest || only || studio || changed ? 0 : Math.max(0, QA_REGISTRY.length - results.length);
+    const missing = selfTest || only || studio || range || changed ? 0 : Math.max(0, QA_REGISTRY.length - results.length);
 
     const report = {
       generatedAt: new Date().toISOString(),
@@ -357,7 +385,7 @@ async function main() {
       results,
     };
 
-    if (!selfTest && !only && !studio) {
+    if (!selfTest && !only && !studio && !range) {
       fs.writeFileSync(RESULTS_FILE, JSON.stringify(report, null, 2));
     }
 
@@ -367,7 +395,7 @@ async function main() {
     }
   } finally {
     clearTimeout(watchdog);
-    if (browser) await browser.close().catch(() => {});
+    if (browser) await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
     server.kill('SIGTERM');
   }
 }

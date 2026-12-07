@@ -19,8 +19,8 @@ export default defineConfig(() => {
           short_name: 'OmniForge',
           description:
             'Every tool you need for files, media, data and documents — working offline, powered by on-device AI, with nothing ever uploaded.',
-          theme_color: '#0A0D0E',
-          background_color: '#0A0D0E',
+          theme_color: '#F4F1E9',
+          background_color: '#F4F1E9',
           display: 'standalone',
           start_url: '/',
           scope: '/',

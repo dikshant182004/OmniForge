@@ -91,14 +91,14 @@ function resolveSpec(tool: ToolDefinition): { fixtures: string[]; password?: str
       return { fixtures: ['sample.png'], verify: { format: 'zip', minZipEntries: 1 } };
     }
     if (m === 'svg-to-png') return { fixtures: ['sample.svg'], verify: { format: 'png' } };
-    if (m === 'convert-png' || ['ai-remove-bg', 'remove-solid-bg', 'remove-white-bg', 'circle-crop', 'rounded', 'signature-extract', 'gif-frames', 'exif', 'metadata', 'dimensions', 'compare'].includes(m)) {
+    if (m === 'convert-png' || ['ai-remove-bg', 'remove-solid-bg', 'remove-white-bg', 'chroma-key', 'circle-crop', 'rounded', 'signature-extract', 'gif-frames', 'exif', 'metadata', 'dimensions', 'compare'].includes(m)) {
       return { fixtures: ['sample.png'], verify: { format: 'png' } };
     }
     if (m === 'convert-jpg') return { fixtures: ['sample.png'], verify: { format: 'jpeg' } };
     if (m === 'convert-webp' || m === 'optimize-webp') return { fixtures: ['sample.png'], verify: { format: 'webp' } };
-    // Default ImageWorkbench format is webp unless png/jpg in slug/mode
-    const defFmt: OutputFormat = m.includes('png') || tool.isAI ? 'png' : m.includes('jpg') ? 'jpeg' : 'webp';
-    return { fixtures: [m === 'chroma-key' ? 'sample.png' : m === 'compare' ? 'sample.png' : 'sample.png'], verify: { format: defFmt } };
+    // Default ImageWorkbench format is webp unless png/jpg in mode
+    const defFmt: OutputFormat = m.includes('png') ? 'png' : m.includes('jpg') ? 'jpeg' : 'webp';
+    return { fixtures: ['sample.png'], verify: { format: defFmt } };
   }
 
   if (eng === 'video-workbench') {

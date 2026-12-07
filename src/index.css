@@ -4,15 +4,15 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Backwards-compatible aliases during migration */
+/* Semantic token aliases */
 :root {
   --of-bg: var(--bg-page);
-  --of-surface: var(--bg-card);
+  --of-surface: var(--bg-panel);
   --of-surface-muted: var(--bg-control);
   --of-border: var(--border);
   --of-text: var(--text-primary);
   --of-text-muted: var(--text-muted);
-  --of-accent-cyan: var(--accent);
+  --of-accent: var(--accent);
 }
 
 html {
@@ -22,16 +22,15 @@ html {
 
 body {
   background-color: var(--bg-page);
-  background-image:
-    radial-gradient(ellipse 140% 100% at 50% 50%, transparent 58%, var(--bg-page-deep) 100%);
   color: var(--text-primary);
   font-family: var(--font-sans);
   overflow-x: hidden;
-  transition: background-color 200ms ease, color 200ms ease;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
-h1, h2, h3, .font-display {
+h1, h2, .font-display {
   font-family: var(--font-display);
+  text-wrap: balance;
 }
 
 code, pre, .font-mono {
@@ -43,187 +42,122 @@ code, pre, .font-mono {
   font-variant-numeric: tabular-nums;
 }
 
-/* Signature Obsidian Tide top ambient radial glow + 8s breathing loop */
-.ot-ambient-shell {
-  position: relative;
-}
-
-.ot-ambient-glow {
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  background-image: var(--glow);
-  animation: otGlowBreath 8s ease-in-out infinite;
-  will-change: opacity;
-}
-
-@keyframes otGlowBreath {
-  0%, 100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 0.85;
-  }
-}
-
-/* Elevated section panels & flat border-driven cards */
-.ot-panel {
+/* Editorial Brutalism / Industrial Surface Primitives */
+.of-sheet,
+.ot-panel,
+.aurora-card {
   background-color: var(--bg-panel);
   border: var(--border-width) solid var(--border);
-  border-radius: 14px;
+  border-radius: 4px;
 }
 
-.ot-card {
+.of-card,
+.ot-card,
+.aurora-card-interactive {
   background-color: var(--bg-card);
   border: var(--border-width) solid var(--border);
-  border-radius: 12px;
-  transition:
-    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 180ms ease-out,
-    background-color 180ms ease-out,
-    box-shadow 180ms ease-out;
+  border-radius: 4px;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-.ot-card-hover:hover {
-  transform: translateY(-2px);
+.of-card-hover:hover,
+.ot-card-hover:hover,
+.aurora-card-interactive:hover {
   border-color: var(--border-hover);
   background-color: var(--bg-control);
-  box-shadow: var(--card-halo);
 }
 
+.of-control,
 .ot-control {
-  background-color: var(--bg-control);
+  background-color: var(--bg-card);
   border: var(--border-width) solid var(--border);
+  border-radius: 4px;
   color: var(--text-primary);
-  transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 
+.of-control:hover,
 .ot-control:hover {
-  border-color: var(--border-hover);
+  border-color: var(--border-strong);
+  background-color: var(--bg-control);
 }
 
+.of-control:active,
 .ot-control:active,
 button:active {
-  transform: scale(0.98);
+  transform: translateY(0.5px);
 }
 
+/* Square architectural key-cap metadata tag (never pill capsule) */
+.of-key,
 .ot-tag {
   background-color: var(--tag-bg);
   color: var(--tag-text);
   border: 1px solid var(--tag-border);
-  border-radius: 999px;
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
 }
 
+/* Signal Orange functional primary button */
+.of-cta,
 .ot-cta {
   background-color: var(--accent-cta-bg);
   color: var(--accent-cta-text);
-  transition: filter 160ms ease, transform 120ms ease;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  transition: background-color 140ms ease;
 }
 
+.of-cta:hover,
 .ot-cta:hover {
-  filter: brightness(1.06);
+  background-color: var(--accent-hover);
 }
 
+.of-link,
 .ot-link {
+  color: var(--tech-blue);
+}
+
+.of-link:hover,
+.ot-link:hover {
   color: var(--accent);
 }
 
-.ot-link:hover {
-  color: var(--accent-hover);
+/* Precision hairline drafting grid for blueprint/studio plates */
+.of-draft-grid {
+  background-image:
+    linear-gradient(to right, var(--border-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border-soft) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
-/* Keep legacy aurora-card classes mapped cleanly to Obsidian Tide */
-.aurora-card {
-  background-color: var(--bg-panel);
-  border: var(--border-width) solid var(--border);
-  transition: border-color 180ms ease, background-color 180ms ease;
-}
-
-.aurora-card-interactive {
-  background-color: var(--bg-card);
-  border: var(--border-width) solid var(--border);
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
-}
-
-.aurora-card-interactive:hover {
-  transform: translateY(-2px);
-  border-color: var(--border-hover);
-  background-color: var(--bg-control);
-  box-shadow: var(--card-halo);
-}
-
-/* Staggered card entrance (30ms step, capped cleanly via inline delay) */
-@keyframes otCardRise {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.ot-stagger-item {
-  animation: otCardRise 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-/* Page & route crossfade (150ms) */
-@keyframes otFadeIn {
+/* Subtle section crossfade */
+@keyframes ofReveal {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-.ot-page-enter {
-  animation: otFadeIn 150ms ease-out both;
+.ot-page-enter,
+.of-page-enter {
+  animation: ofReveal 130ms ease-out both;
 }
 
-/* Skeleton teal-tinted shimmer (replaces spinners) */
-@keyframes otShimmer {
+/* Keep staggered items clean without flashy jumps */
+.ot-stagger-item {
+  animation: ofReveal 140ms ease-out both;
+}
+
+/* Skeleton flat rule shimmer */
+@keyframes ofShimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
 
 .ot-skeleton {
-  background: linear-gradient(90deg, var(--bg-card) 25%, var(--bg-control) 50%, var(--bg-card) 75%);
+  background: linear-gradient(90deg, var(--bg-control) 25%, var(--bg-panel) 50%, var(--bg-control) 75%);
   background-size: 200% 100%;
-  animation: otShimmer 1.4s ease-in-out infinite;
-}
-
-/* Conic-gradient progress ring */
-.ot-progress-ring {
-  border-radius: 9999px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Dropzone ripple */
-@keyframes otRipple {
-  0% {
-    transform: scale(0.85);
-    opacity: 0.7;
-  }
-  100% {
-    transform: scale(1.35);
-    opacity: 0;
-  }
-}
-
-.ot-drop-ripple {
-  animation: otRipple 1.2s ease-out infinite;
-}
-
-/* Studio signature idle waveform bars (Audio Studio hero) */
-@keyframes otWaveIdle {
-  0%, 100% { transform: scaleY(0.35); }
-  50% { transform: scaleY(1); }
-}
-
-.ot-wave-bar {
-  transform-origin: center bottom;
-  animation: otWaveIdle 1.6s ease-in-out infinite;
+  animation: ofShimmer 1.4s ease-in-out infinite;
 }
 
 /* Focus visibility (WCAG 2.2 AA) */
@@ -234,14 +168,14 @@ button:active {
 
 /* Compact density overrides */
 .density-compact .of-card-pad {
-  padding: 0.75rem;
+  padding: 0.625rem 0.75rem;
 }
 
 .density-compact .of-grid-gap {
-  gap: 0.625rem;
+  gap: 0.5rem;
 }
 
-/* Kill ALL animations and motion when reduced-motion is preferred */
+/* Strict prefers-reduced-motion compliance */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -249,13 +183,9 @@ button:active {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .ot-ambient-glow {
-    animation: none !important;
-    opacity: 0.65;
-  }
 }
 
-/* Custom subtle scrollbars */
+/* Industrial minimal scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -264,9 +194,9 @@ button:active {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(138, 148, 150, 0.28);
-  border-radius: 9999px;
+  background: var(--border-strong);
+  border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(138, 148, 150, 0.48);
+  background: var(--text-dim);
 }

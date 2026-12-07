@@ -753,21 +753,21 @@ export const BizSocialUtilSecProdWorkbench: React.FC<Props> = ({
                   <input type="color" value={colorB} onChange={(e) => setColorB(e.target.value)} className="w-7 h-7 bg-transparent" />
                 </label>
               </div>
-              <div className="p-4 rounded-xl border border-[var(--border)] text-center space-y-1" style={{ background: `linear-gradient(135deg, #0A0D0E, ${colorB}, ${colorA})` }}>
-                <div className="text-lg font-bold text-white">{headline}</div>
-                <div className="text-xs text-slate-200">{subline}</div>
-                <div className="text-[11px] font-mono text-cyan-200 pt-2">{selectedTpl.name} · {selectedTpl.w}×{selectedTpl.h}</div>
+              <div className="p-4 rounded-[4px] border border-[var(--border)] text-center space-y-1" style={{ background: `linear-gradient(135deg, #191B1A, ${colorB}, ${colorA})` }}>
+                <div className="text-lg font-bold text-[#F4F1E9]">{headline}</div>
+                <div className="text-xs text-[#EAE6DC]">{subline}</div>
+                <div className="text-[11px] font-mono text-[#F4F1E9]/80 pt-2">{selectedTpl.name} · {selectedTpl.w}×{selectedTpl.h}</div>
               </div>
               <div className="flex items-center gap-3">
-                <button type="button" onClick={runDesignOrSocialAction} className="px-5 py-2 rounded-lg text-sm font-semibold bg-[var(--accent-cta-bg)] text-[var(--accent-cta-text)]">
+                <button type="button" onClick={runDesignOrSocialAction} className="px-5 py-2 rounded-[4px] text-sm font-semibold bg-[var(--accent-cta-bg)] text-[var(--accent-cta-text)]">
                   Render & Export {DESIGN_CSS_TEXT_MODES.has(tool.mode) ? 'CSS' : tool.mode.startsWith('svg-') && tool.mode !== 'svg-png' ? 'SVG' : 'PNG'}
                 </button>
                 <button
                   type="button"
                   onClick={() => copyText(`background: linear-gradient(135deg, ${colorA}, ${colorB});`)}
-                  className="px-3.5 py-2 rounded-lg text-xs border border-[var(--border)] bg-[var(--bg-control)] text-[var(--text-primary)] flex items-center gap-1"
+                  className="px-3.5 py-2 rounded-[4px] text-xs border border-[var(--border)] bg-[var(--bg-control)] text-[var(--text-primary)] flex items-center gap-1"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />} Copy CSS Gradient
+                  {copied ? <Check className="w-3.5 h-3.5 text-[var(--status-ok)]" /> : <Copy className="w-3.5 h-3.5" />} Copy CSS Gradient
                 </button>
               </div>
             </>
@@ -841,7 +841,7 @@ export const BizSocialUtilSecProdWorkbench: React.FC<Props> = ({
       {tool.studio === 'security' && (
         <div className="ot-panel p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-emerald-400" />
+            <ShieldCheck className="w-5 h-5 text-[var(--status-ok)]" />
             <h2 className="text-base font-semibold text-[var(--text-primary)]">{tool.name}</h2>
           </div>
 
@@ -852,7 +852,7 @@ export const BizSocialUtilSecProdWorkbench: React.FC<Props> = ({
                   <span>Length: {pwdLen}</span>
                   <input type="range" min={8} max={64} value={pwdLen} onChange={(e) => setPwdLen(Number(e.target.value))} className="accent-[var(--accent)]" />
                 </label>
-                {entropy > 0 && <span className="font-mono text-emerald-400">Entropy: {entropy} bits</span>}
+                {entropy > 0 && <span className="font-mono text-[var(--status-ok)]">Entropy: {entropy} bits</span>}
               </div>
               {pwdOut && (
                 <div className="p-3 rounded-lg bg-[var(--bg-page-deep)] border border-[var(--border)] font-mono text-sm text-[var(--accent)] flex items-center justify-between gap-2 break-all">
@@ -1086,17 +1086,17 @@ export const BizSocialUtilSecProdWorkbench: React.FC<Props> = ({
       )}
 
       {textOut && (
-        <pre className="p-4 rounded-xl bg-[var(--bg-page-deep)] border border-[var(--border)] text-xs font-mono text-[var(--accent)] whitespace-pre-wrap max-h-72 overflow-auto">
+        <pre className="p-4 rounded-[4px] bg-[var(--bg-page-deep)] border border-[var(--border)] text-xs font-mono text-[var(--text-primary)] whitespace-pre-wrap max-h-72 overflow-auto">
           {textOut}
         </pre>
       )}
 
       {error && (
-        <div className="p-3 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-400 text-xs">{error}</div>
+        <div className="p-3 rounded-[4px] border border-[var(--status-err)]/40 bg-[var(--status-err)]/10 text-[var(--status-err)] text-xs">{error}</div>
       )}
 
       {result && (
-        <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent)]/5 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-[4px] border border-[var(--accent)]/50 bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-mono text-[var(--text-primary)]">{result.name} · {formatBytes(result.size)}</span>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => saveBlobLocally(result.blob, result.name)} className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--accent-cta-bg)] text-[var(--accent-cta-text)] flex items-center gap-1.5">

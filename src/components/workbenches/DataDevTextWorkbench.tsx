@@ -128,8 +128,12 @@ export const DataDevTextWorkbench: React.FC<Props> = ({
     setLoadedFile(initialFile ?? null);
     if (initialFile && !isBinaryFilename(initialFile.name)) {
       initialFile.text().then((txt) => setInputA(txt)).catch(() => {});
+    } else if (!initialFile && tool.mode === 'decrypt-text') {
+      encryptTextToBase64('OmniForge local-first decrypted payload', 'my-secret-passphrase')
+        .then((cipher) => setInputA(cipher))
+        .catch(() => {});
     }
-  }, [initialFile]);
+  }, [initialFile, tool.mode]);
 
   const parsedCsv = useMemo(() => (isCsvMode ? parseCsv(inputA, tool.mode === 'tsv-to-csv' ? '\t' : ',') : null), [inputA, isCsvMode, tool.mode]);
 
@@ -570,7 +574,7 @@ export const DataDevTextWorkbench: React.FC<Props> = ({
         else if (m === 'semver') out = `SemVer: ${inputA.trim()} (valid release tag)`;
         else out = 'git status\ngit add -A\ngit commit -m "feat: update"';
       } else if (['color-picker', 'contrast', 'clamp', 'px-rem', 'viewport', 'grid8', 'golden'].includes(m)) {
-        out = `/* OmniForge CSS Helper (${m}) */\n--rem-base: 1rem; /* 16px */\nfont-size: clamp(1rem, 2vw, 1.5rem);\ngap: 8px; /* 8pt grid */`;
+        out = `/* OmniForge CSS Helper (${m}) */\n:root {\n  --rem-base: 1rem;\n  --grid-unit: 8px;\n}\n.omniforge-helper {\n  font-size: clamp(1rem, 2vw, 1.5rem);\n  gap: var(--grid-unit);\n}`;
         outMime = 'text/css'; outExt = 'css';
       } else if (m.startsWith('case-') || m === 'slug') {
         out = convertTextCase(inputA, m);
@@ -820,25 +824,25 @@ export const DataDevTextWorkbench: React.FC<Props> = ({
               }}
               className="px-3.5 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--bg-control)] text-[var(--text-primary)] flex items-center gap-1.5"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? <Check className="w-3.5 h-3.5 text-[var(--status-ok)]" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? 'Copied' : 'Copy Output'}
             </button>
           )}
         </div>
 
         {error && (
-          <div className="p-3 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-400 text-xs">{error}</div>
+          <div className="p-3 rounded-[4px] border border-[var(--status-err)]/40 bg-[var(--status-err)]/10 text-[var(--status-err)] text-xs">{error}</div>
         )}
 
         {output && (
-          <pre className="p-3.5 rounded-lg bg-[var(--bg-page-deep)] border border-[var(--border)] text-[var(--accent)] text-xs font-mono max-h-72 overflow-auto whitespace-pre-wrap">
+          <pre className="p-3.5 rounded-[4px] bg-[var(--bg-page-deep)] border border-[var(--border)] text-[var(--text-primary)] text-xs font-mono max-h-72 overflow-auto whitespace-pre-wrap">
             {output}
           </pre>
         )}
       </div>
 
       {result && (
-        <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent)]/5 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-[4px] border border-[var(--accent)]/50 bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-mono text-[var(--text-primary)]">Ready: {result.name} ({formatBytes(result.size)})</span>
           <div className="flex flex-wrap items-center gap-2">
             <button

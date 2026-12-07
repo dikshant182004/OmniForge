@@ -5,7 +5,7 @@ const DB_VERSION = 1;
 const SETTINGS_KEY = 'omniforge_settings_v1';
 
 export const DEFAULT_SETTINGS: UserSettings = {
-  theme: 'dark',
+  theme: 'light',
   density: 'comfortable',
   locale: 'en',
   sidebarCollapsed: false,

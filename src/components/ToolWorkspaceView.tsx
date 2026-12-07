@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ChevronRight, Star, ShieldCheck, Undo2, ChevronDown, ArrowRight,
+  ChevronRight, Bookmark, ShieldCheck, Undo2, ChevronDown, ArrowRight,
   Cpu, Code, CheckCircle2, Layers
 } from 'lucide-react';
 import {
@@ -10,7 +10,7 @@ import {
   ToolDefinition,
   UserSettings,
 } from '../types/omniforge';
-import { STUDIO_MAP } from '../data/studios';
+import { STUDIO_INDEX_CODE, STUDIO_MAP } from '../data/studios';
 import { buildToolSEO } from '../data/seoEngine';
 import { PdfWorkbench } from './workbenches/PdfWorkbench';
 import { ImageWorkbench } from './workbenches/ImageWorkbench';
@@ -19,6 +19,86 @@ import { DataDevTextWorkbench } from './workbenches/DataDevTextWorkbench';
 import { BizSocialUtilSecProdWorkbench } from './workbenches/BizSocialUtilSecProdWorkbench';
 import { P2PShareView } from './P2PShareView';
 import { formatBytes } from '../services/download';
+
+export type LayoutFamilyId =
+  | 'utility'
+  | 'text-code'
+  | 'document-queue'
+  | 'image-canvas'
+  | 'media-timeline'
+  | 'data-schema'
+  | 'creative-studio'
+  | 'ai-operation';
+
+export function getToolLayoutFamily(tool: ToolDefinition): {
+  id: LayoutFamilyId;
+  code: string;
+  label: string;
+  spec: string;
+} {
+  if (tool.isAI) {
+    return {
+      id: 'ai-operation',
+      code: 'FAMILY H',
+      label: 'On-Device AI Operation',
+      spec: `MODEL RUNTIME · ${tool.aiModelSize || 'LOCAL CACHE'} · ZERO EGRESS`,
+    };
+  }
+  if (tool.engine === 'pdf-workbench' || tool.engine === 'files-workbench' || tool.studio === 'product') {
+    return {
+      id: 'document-queue',
+      code: 'FAMILY C',
+      label: 'Document & File Queue',
+      spec: 'INTAKE QUEUE · WORKER STREAM · ARTIFACT EXPORT',
+    };
+  }
+  if (tool.engine === 'image-workbench' || tool.engine === 'image-ai') {
+    return {
+      id: 'image-canvas',
+      code: 'FAMILY D',
+      label: 'Image Canvas & Specimen',
+      spec: 'CANVAS 2D · PIXEL / VECTOR SPECIMEN · BYTE DELTA',
+    };
+  }
+  if (tool.engine === 'video-workbench' || tool.engine === 'audio-workbench') {
+    return {
+      id: 'media-timeline',
+      code: 'FAMILY E',
+      label: 'Media Timeline & DSP Deck',
+      spec: 'TRANSPORT DECK · FRAME / SAMPLE ACCURATE · LOCAL ENCODE',
+    };
+  }
+  if (tool.engine === 'data-workbench') {
+    return {
+      id: 'data-schema',
+      code: 'FAMILY F',
+      label: 'Tabular & Schema Workbench',
+      spec: 'PARSER · SCHEMA INFERENCE · STRUCTURED EXPORT',
+    };
+  }
+  if (tool.engine === 'dev-workbench' || tool.engine === 'text-workbench') {
+    return {
+      id: 'text-code',
+      code: 'FAMILY B',
+      label: 'Text & Code Transform',
+      spec: 'STDIN BUFFER · DETERMINISTIC TRANSFORM · STDOUT',
+    };
+  }
+  if (tool.engine === 'design-workbench' || tool.engine === 'social-workbench') {
+    return {
+      id: 'creative-studio',
+      code: 'FAMILY G',
+      label: 'Creative & Visual Studio',
+      spec: 'ASPECT SAFE FRAME · COLOR / SVG SPEC · EXPORTABLE ASSET',
+    };
+  }
+  return {
+    id: 'utility',
+    code: 'FAMILY A',
+    label: 'Precision Utility Instrument',
+    spec: 'DIRECT INPUT · INSTANT COMPUTE · SPEC LOG',
+  };
+}
 
 interface Props {
   tool: ToolDefinition;
@@ -52,6 +132,8 @@ export const ToolWorkspaceView: React.FC<Props> = ({
   onNavigateHome,
 }) => {
   const studio = STUDIO_MAP[tool.studio];
+  const studioCode = STUDIO_INDEX_CODE[tool.studio] ?? '00';
+  const family = useMemo(() => getToolLayoutFamily(tool), [tool]);
   const seo = useMemo(() => buildToolSEO(tool), [tool]);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [showSchema, setShowSchema] = useState(false);
@@ -126,46 +208,57 @@ export const ToolWorkspaceView: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-8" style={{ '--studio-accent': studio?.signatureAccent || 'var(--accent)' } as React.CSSProperties}>
-      {/* Breadcrumb + Tool Header */}
-      <div className="ot-panel p-5">
-        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+    <div
+      className="space-y-8"
+      data-layout-family={family.id}
+      style={{ '--studio-accent': studio?.signatureAccent || 'var(--accent)' } as React.CSSProperties}
+    >
+      {/* Breadcrumb + Architectural Tool Masthead */}
+      <div className="of-sheet p-5 sm:p-6">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[var(--text-dim)]">
           <button type="button" onClick={onNavigateHome} className="hover:text-[var(--accent)]">
-            OmniForge
+            OMNIFORGE
           </button>
-          <ChevronRight className="h-3.5 w-3.5" />
+          <ChevronRight className="h-3 w-3" />
           <button
             type="button"
             onClick={() => onNavigateStudio(tool.studio)}
-            className="hover:text-[var(--accent)]"
+            className="hover:text-[var(--accent)] uppercase"
           >
-            {studio?.name ?? tool.studio}
+            {studioCode} · {studio?.shortName ?? tool.studio}
           </button>
-          <ChevronRight className="h-3.5 w-3.5" />
-          <span className="font-medium text-[var(--text-primary)]">{tool.name}</span>
+          <ChevronRight className="h-3 w-3" />
+          <span className="font-semibold text-[var(--text-primary)]">{tool.name}</span>
         </nav>
 
-        <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-3xl">
-            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+        <div className="mt-4 flex flex-wrap items-start justify-between gap-4 border-t border-[var(--border-soft)] pt-4">
+          <div className="max-w-3xl space-y-2">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-dim)]">
+              <span className="font-semibold text-[var(--tech-blue)]">{family.code}</span>
+              <span>/</span>
+              <span>{family.label}</span>
+              <span>/</span>
+              <span className="text-[var(--status-ok)] inline-flex items-center gap-1">
+                <ShieldCheck className="h-3 w-3" />
+                DEVICE-LOCAL (0 UPLOADS)
+              </span>
+            </div>
+
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
               {tool.name}
             </h1>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
+            <p className="text-sm leading-relaxed text-[var(--text-muted)]">
               {tool.description}
             </p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
-              <span className="inline-flex items-center gap-1 text-[#34D399] font-medium">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Processing on this device (0 uploads)
-              </span>
-              <span>·</span>
-              <span>Accepts: {tool.accepts.slice(0, 4).join(', ')}</span>
-              <span>·</span>
-              <span>Outputs: {tool.outputs.join(', ')}</span>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1 font-mono text-[11px] text-[var(--text-muted)]">
+              <span>IN: {tool.accepts.slice(0, 4).join(', ')}</span>
+              <span className="text-[var(--text-dim)]">→</span>
+              <span>OUT: {tool.outputs.join(', ')}</span>
               {tool.isAI && (
                 <>
-                  <span>·</span>
-                  <span className="inline-flex items-center gap-1 text-[#8B7CF6] font-medium">
+                  <span className="text-[var(--text-dim)]">·</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent)]">
                     <Cpu className="h-3.5 w-3.5" />
                     On-Device AI ({tool.aiModelSize || 'cached locally'})
                   </span>
@@ -177,22 +270,28 @@ export const ToolWorkspaceView: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => onToggleFavorite(tool.slug)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-[3px] border px-3 py-2 font-mono text-xs font-medium transition shrink-0 ${
               isFavorite
-                ? 'border-[var(--rating)]/60 bg-[var(--rating)]/10 text-[var(--rating)]'
-                : 'border-[var(--border)] bg-[var(--bg-control)] text-[var(--text-muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]'
+                ? 'border-[var(--accent)] bg-[var(--bg-control)] text-[var(--accent)]'
+                : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Star className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`} />
-            <span>{isFavorite ? 'Pinned' : 'Pin Tool'}</span>
+            <Bookmark className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`} />
+            <span>{isFavorite ? 'Bookmarked' : 'Bookmark'}</span>
           </button>
         </div>
 
-        {/* Pipeline Trail Chips */}
+        {/* Layout Family Operational Ribbon */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-soft)] pt-3 font-mono text-[10px] uppercase tracking-wider text-[var(--text-dim)]">
+          <span>{family.spec}</span>
+          <span>/{tool.slug}</span>
+        </div>
+
+        {/* Pipeline Trail Breadcrumb */}
         {pipelineSteps.length > 0 && (
-          <div className="mt-4 border-t border-[var(--border-soft)] pt-3">
+          <div className="mt-3 border-t border-[var(--border)] pt-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent)]">
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
                 <Layers className="h-3.5 w-3.5" />
                 <span>Pipeline Trail:</span>
               </span>
@@ -202,11 +301,13 @@ export const ToolWorkspaceView: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => onRevertPipelineStep(idx)}
-                    title="Click to revert & open this step's output"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent)]/35 bg-[var(--bg-card)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
+                    title="Revert & open this step's artifact"
+                    className="of-control inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium"
                   >
                     <span>{idx + 1}. {step.toolName}</span>
-                    <span className="text-[var(--text-muted)]">({formatBytes(step.artifact.size)})</span>
+                    <span className="font-mono text-[var(--text-dim)] tabular-nums">
+                      ({formatBytes(step.artifact.size)})
+                    </span>
                     <Undo2 className="h-3 w-3 opacity-70" />
                   </button>
                 </React.Fragment>
@@ -219,46 +320,43 @@ export const ToolWorkspaceView: React.FC<Props> = ({
       {/* Main Tool Workbench */}
       <div>{renderWorkbench()}</div>
 
-      {/* Programmatic SEO / AEO / GEO Knowledge Section (Below the Fold) */}
-      <section className="ot-panel p-6 space-y-6" aria-label="Tool Documentation and FAQ">
-        <div>
-          <h2 className="text-lg font-bold text-[var(--text-primary)]">{seo.h1}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
+      {/* Programmatic SEO / AEO / GEO Knowledge Dossier (Below the Fold) */}
+      <section className="of-sheet p-6 space-y-6" aria-label="Tool Documentation and FAQ">
+        <div className="border-b border-[var(--border)] pb-4">
+          <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-dim)]">
+            DOCUMENTATION · SPECIFICATION &amp; FAQ
+          </div>
+          <h2 className="mt-1 font-display text-xl font-semibold text-[var(--text-primary)]">{seo.h1}</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[var(--text-muted)]">
             {seo.answerFirstSnippet}
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div>
-            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-              How to use {tool.name} in 3 steps
+            <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+              Procedure (3 Steps)
             </h3>
-            <ol className="mt-3 space-y-3">
+            <ol className="mt-3 divide-y divide-[var(--border-soft)] border border-[var(--border)] bg-[var(--bg-card)]">
               {seo.howToSteps.map((st, idx) => (
-                <li
-                  key={st.name}
-                  className="ot-card p-3.5"
-                >
-                  <div className="text-xs font-semibold text-[var(--accent)]">
-                    Step {idx + 1} · {st.name}
+                <li key={st.name} className="p-3.5">
+                  <div className="font-mono text-[11px] font-semibold uppercase text-[var(--accent)]">
+                    0{idx + 1} / {st.name}
                   </div>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">{st.text}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{st.text}</p>
                 </li>
               ))}
             </ol>
           </div>
 
           <div>
-            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-              Key Local-First Guarantees
+            <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+              Local-First Guarantees
             </h3>
-            <ul className="mt-3 space-y-2">
+            <ul className="mt-3 divide-y divide-[var(--border-soft)] border border-[var(--border)] bg-[var(--bg-card)]">
               {seo.features.map((feat) => (
-                <li
-                  key={feat}
-                  className="ot-card flex items-start gap-2 px-3.5 py-2.5 text-xs text-[var(--text-primary)]"
-                >
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+                <li key={feat} className="flex items-start gap-2.5 px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--status-ok)]" />
                   <span>{feat}</span>
                 </li>
               ))}
@@ -268,10 +366,10 @@ export const ToolWorkspaceView: React.FC<Props> = ({
 
         {/* FAQ Accordion */}
         <div>
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+          <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
             Frequently Asked Questions
           </h3>
-          <div className="mt-3 divide-y divide-[var(--border-soft)] rounded-xl border border-[var(--border)] bg-[var(--bg-card)]">
+          <div className="mt-3 divide-y divide-[var(--border-soft)] border border-[var(--border)] bg-[var(--bg-card)]">
             {seo.faqs.map((faq, idx) => {
               const isOpen = openFaq === idx;
               return (
@@ -301,8 +399,8 @@ export const ToolWorkspaceView: React.FC<Props> = ({
         {/* Related & Next-Step Tools */}
         {seo.relatedTools.length > 0 && (
           <div>
-            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-              Related & Next-Step Tools
+            <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+              Related &amp; Next-Step Instruments
             </h3>
             <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {seo.relatedTools.map((rt) => (
@@ -310,7 +408,7 @@ export const ToolWorkspaceView: React.FC<Props> = ({
                   key={rt.slug}
                   type="button"
                   onClick={() => onNavigateTool(rt.slug)}
-                  className="ot-card ot-card-hover flex items-center justify-between px-3.5 py-2.5 text-left"
+                  className="of-card of-card-hover flex items-center justify-between px-3.5 py-2.5 text-left"
                 >
                   <div className="min-w-0 pr-2">
                     <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
@@ -331,13 +429,13 @@ export const ToolWorkspaceView: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setShowSchema((s) => !s)}
-            className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--accent)]"
+            className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-muted)] hover:text-[var(--accent)]"
           >
             <Code className="h-3.5 w-3.5" />
             <span>{showSchema ? 'Hide' : 'Inspect'} embedded JSON-LD Schema.org graph</span>
           </button>
           {showSchema && (
-            <pre className="mt-2 max-h-60 overflow-auto rounded-xl border border-[var(--border)] bg-[var(--bg-page-deep)] p-3 font-mono text-[11px] text-[var(--accent)]">
+            <pre className="mt-2 max-h-60 overflow-auto border border-[var(--border)] bg-[var(--bg-page-deep)] p-3 font-mono text-[11px] text-[var(--text-primary)]">
               {JSON.stringify(seo.jsonLdGraph, null, 2)}
             </pre>
           )}

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Bookmark, Star, Sparkles } from 'lucide-react';
+import { Bookmark, ArrowRight, Cpu, Layers } from 'lucide-react';
 import { ToolDefinition } from '../types/omniforge';
-import { STUDIO_MAP, getToolRating, getToolTileTint } from '../data/studios';
+import { STUDIO_INDEX_CODE, STUDIO_MAP, getToolTileTint } from '../data/studios';
 import { StudioIcon } from './StudioIcon';
 
 interface Props {
@@ -9,36 +9,31 @@ interface Props {
   index?: number;
   isFavorite: boolean;
   spotlight?: boolean;
+  variant?: 'card' | 'row';
   studioAccentOverride?: string;
   onOpenTool: (slug: string) => void;
   onToggleFavorite: (slug: string) => void;
 }
 
-function buildCardTags(tool: ToolDefinition): string[] {
+function buildMetadataKeys(tool: ToolDefinition): string[] {
   const raw: string[] = [];
-  if (tool.isAI) raw.push('On-Device AI');
+  if (tool.isAI) raw.push('AI');
+  if (tool.batchSupported) raw.push('BATCH');
   for (const acc of tool.accepts) {
     const clean = acc.replace(/^\./, '').replace(/^application\//, '').toUpperCase();
-    if (clean && clean !== 'ANY' && clean.length <= 10 && !raw.includes(clean)) {
+    if (clean && clean !== 'ANY' && clean.length <= 8 && !raw.includes(clean)) {
       raw.push(clean);
     }
     if (raw.length >= 2) break;
   }
   for (const out of tool.outputs) {
     const clean = out.replace(/^\./, '').toUpperCase();
-    if (clean && clean.length <= 10 && !raw.includes(clean)) {
+    if (clean && clean.length <= 8 && !raw.includes(clean)) {
       raw.push(clean);
     }
     if (raw.length >= 3) break;
   }
-  for (const kw of tool.keywords) {
-    const clean = kw.trim();
-    if (clean && clean.length <= 12 && !raw.some((r) => r.toLowerCase() === clean.toLowerCase())) {
-      raw.push(clean);
-    }
-    if (raw.length >= 4) break;
-  }
-  if (raw.length < 2) raw.push('Local-First', 'Offline');
+  if (raw.length === 0) raw.push('LOCAL');
   return raw.slice(0, 3);
 }
 
@@ -47,65 +42,72 @@ export const ToolCard: React.FC<Props> = ({
   index = 0,
   isFavorite,
   spotlight = false,
+  variant = 'card',
   studioAccentOverride,
   onOpenTool,
   onToggleFavorite,
 }) => {
   const studio = STUDIO_MAP[tool.studio];
+  const studioCode = STUDIO_INDEX_CODE[tool.studio] ?? '00';
+  const accent = studioAccentOverride || studio?.signatureAccent || 'var(--tech-blue)';
   const tileTint = getToolTileTint(tool.slug, tool.studio);
-  const rating = getToolRating(tool.slug);
-  const tags = buildCardTags(tool);
-  const staggerMs = Math.min(index * 30, 600);
+  const keys = buildMetadataKeys(tool);
+  const indexNumber = String(index + 1).padStart(2, '0');
 
-  return (
-    <article
-      className={`ot-card ot-card-hover ot-stagger-item of-card-pad group relative flex flex-col justify-between p-4 ${
-        spotlight ? 'ring-1 ring-[var(--studio-accent,var(--accent))]/35' : ''
-      }`}
-      style={{
-        animationDelay: `${staggerMs}ms`,
-        ...(studioAccentOverride
-          ? ({ '--border-hover': studioAccentOverride } as React.CSSProperties)
-          : {}),
-      }}
-    >
-      {/* Top row: 44px tinted tile + title + studio sub-label + bookmark */}
-      <div>
-        <div className="flex items-start justify-between gap-2.5">
-          <button
-            type="button"
-            onClick={() => onOpenTool(tool.slug)}
-            className="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none"
+  if (variant === 'row') {
+    return (
+      <article
+        className="ot-card group flex flex-wrap items-center justify-between gap-3 border-x-0 border-t-0 border-b border-[var(--border-soft)] bg-transparent px-3 py-3 transition-colors hover:bg-[var(--bg-control)]/70 rounded-none first:border-t"
+      >
+        <button
+          type="button"
+          onClick={() => onOpenTool(tool.slug)}
+          className="flex min-w-0 flex-1 items-center gap-3.5 text-left focus:outline-none"
+        >
+          <span className="w-6 shrink-0 font-mono text-[11px] font-medium text-[var(--text-dim)] tabular-nums">
+            {indexNumber}
+          </span>
+          <span
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] text-[#F4F1E9]"
+            style={{ backgroundColor: tileTint }}
           >
-            <div
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-white/10 text-[#F2F5F5]"
-              style={{
-                backgroundColor: tileTint,
-                ...(spotlight && studioAccentOverride
-                  ? { boxShadow: `0 0 0 1px ${studioAccentOverride}55 inset` }
-                  : {}),
-              }}
-            >
-              <StudioIcon name={studio?.iconName || 'Layers'} className="h-5 w-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h3 className="truncate text-[15px] font-semibold leading-snug text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
+            <StudioIcon name={studio?.iconName || 'Layers'} className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h3 className="truncate text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
                 {tool.name}
               </h3>
-              <div className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-[var(--text-muted)]">
-                <span className="truncate">{studio?.shortName ?? tool.studio}</span>
-                {spotlight && (
-                  <span
-                    className="inline-flex items-center gap-0.5 text-[11px] font-medium"
-                    style={{ color: studioAccentOverride || 'var(--accent)' }}
-                  >
-                    · Spotlight
-                  </span>
-                )}
-              </div>
+              {tool.isAI && (
+                <span className="of-key inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px]">
+                  <Cpu className="h-2.5 w-2.5 text-[var(--accent)]" />
+                  AI
+                </span>
+              )}
+              {tool.batchSupported && (
+                <span className="of-key hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px]">
+                  <Layers className="h-2.5 w-2.5" />
+                  BATCH
+                </span>
+              )}
             </div>
-          </button>
+            <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">
+              {tool.description}
+            </p>
+          </div>
+        </button>
 
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="hidden md:flex items-center gap-1">
+            {keys.map((k) => (
+              <span key={k} className="of-key px-1.5 py-0.5 text-[10px]">
+                {k}
+              </span>
+            ))}
+          </div>
+          <span className="hidden lg:inline font-mono text-[11px] text-[var(--text-dim)] tabular-nums">
+            {studioCode}·{studio?.shortName}
+          </span>
           <button
             type="button"
             onClick={(e) => {
@@ -114,55 +116,116 @@ export const ToolCard: React.FC<Props> = ({
             }}
             aria-label={isFavorite ? `Remove ${tool.name} from bookmarks` : `Bookmark ${tool.name}`}
             aria-pressed={isFavorite}
-            className={`shrink-0 rounded-lg p-1.5 transition-colors ${
+            className={`rounded-[3px] p-1.5 transition-colors ${
               isFavorite
-                ? 'text-[var(--rating)]'
+                ? 'text-[var(--accent)]'
                 : 'text-[var(--text-dim)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Bookmark className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
+            <Bookmark className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenTool(tool.slug)}
+            className="of-link inline-flex items-center gap-1 font-mono text-[11px] font-medium hover:underline"
+          >
+            <span>Open</span>
+            <ArrowRight className="h-3 w-3" />
+          </button>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      className={`ot-card ot-card-hover of-card-pad group relative flex flex-col justify-between p-4 ${
+        spotlight ? 'border-[var(--border-strong)]' : ''
+      }`}
+      style={
+        studioAccentOverride
+          ? ({ '--border-hover': studioAccentOverride } as React.CSSProperties)
+          : undefined
+      }
+    >
+      {/* Top index bar */}
+      <div>
+        <div className="flex items-center justify-between border-b border-[var(--border-soft)] pb-2.5">
+          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-[var(--text-dim)] tabular-nums">
+            <span className="inline-block h-2 w-2" style={{ backgroundColor: accent }} />
+            <span>
+              {studioCode} / {studio?.shortName ?? tool.studio}
+            </span>
+            {spotlight && (
+              <span className="font-semibold text-[var(--accent)]">· FLAGSHIP</span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleFavorite(tool.slug);
+            }}
+            aria-label={isFavorite ? `Remove ${tool.name} from bookmarks` : `Bookmark ${tool.name}`}
+            aria-pressed={isFavorite}
+            className={`rounded-[3px] p-1 transition-colors ${
+              isFavorite
+                ? 'text-[var(--accent)]'
+                : 'text-[var(--text-dim)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Bookmark className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`} />
           </button>
         </div>
 
-        {/* 2-line muted description */}
-        <p
+        {/* Title & Icon */}
+        <button
+          type="button"
           onClick={() => onOpenTool(tool.slug)}
-          className="mt-3 line-clamp-2 cursor-pointer text-[13px] leading-[1.45] text-[var(--text-muted)]"
+          className="mt-3 flex w-full items-start gap-3 text-left focus:outline-none"
         >
-          {tool.description}
-        </p>
+          <div
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] text-[#F4F1E9]"
+            style={{ backgroundColor: tileTint }}
+          >
+            <StudioIcon name={studio?.iconName || 'Layers'} className="h-4 w-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-[14px] font-semibold leading-snug text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
+              {tool.name}
+            </h3>
+            <p className="mt-1 line-clamp-2 text-[12px] leading-[1.45] text-[var(--text-muted)]">
+              {tool.description}
+            </p>
+          </div>
+        </button>
 
-        {/* Format & keyword tags */}
+        {/* Format Keycaps (square architectural tags, zero pills) */}
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {tags.map((tag) => (
+          {keys.map((tag) => (
             <span
               key={tag}
-              className="ot-tag inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium"
+              className="ot-tag inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium"
             >
-              {tag === 'On-Device AI' && <Sparkles className="h-2.5 w-2.5 text-[var(--accent)]" />}
               {tag}
             </span>
           ))}
         </div>
       </div>
 
-      {/* Footer row: cyan "View details" left + "Free · ★4.x" right */}
-      <div className="mt-4 flex items-center justify-between border-t border-[var(--border-soft)] pt-3 text-[12px]">
+      {/* Footer row: mono I/O action */}
+      <div className="mt-3.5 flex items-center justify-between border-t border-[var(--border-soft)] pt-2.5 text-[11px]">
+        <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-dim)] truncate">
+          /{tool.slug}
+        </span>
         <button
           type="button"
           onClick={() => onOpenTool(tool.slug)}
-          className="ot-link font-medium hover:underline focus:outline-none"
+          className="ot-link inline-flex items-center gap-1 font-mono font-medium hover:underline focus:outline-none shrink-0"
         >
-          View details
+          <span>Open</span>
+          <ArrowRight className="h-3 w-3" />
         </button>
-        <div className="flex items-center gap-1.5 text-[var(--text-primary)] tabular-nums">
-          <span className="font-medium">Free</span>
-          <span className="text-[var(--text-dim)]">·</span>
-          <span className="inline-flex items-center gap-1 font-medium">
-            <Star className="h-3.5 w-3.5 fill-[var(--rating)] text-[var(--rating)]" />
-            <span>{rating}</span>
-          </span>
-        </div>
       </div>
     </article>
   );

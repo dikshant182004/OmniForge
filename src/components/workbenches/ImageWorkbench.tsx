@@ -483,7 +483,7 @@ export const ImageWorkbench: React.FC<Props> = ({
       }
 
       const finalMime =
-        ['ai-remove-bg', 'remove-solid-bg', 'remove-white-bg', 'circle-crop', 'rounded', 'signature-extract', 'gif-frames'].includes(m)
+        ['ai-remove-bg', 'remove-solid-bg', 'remove-white-bg', 'chroma-key', 'circle-crop', 'rounded', 'signature-extract', 'gif-frames'].includes(m)
           ? 'image/png'
           : m === 'convert-png' || m === 'svg-to-png'
           ? 'image/png'
@@ -738,9 +738,9 @@ export const ImageWorkbench: React.FC<Props> = ({
       )}
 
       {result && (
-        <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent)]/5 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="rounded-[4px] border border-[var(--accent)]/50 bg-[var(--bg-card)] p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-5 h-5 text-[var(--status-ok)] shrink-0" />
             <div>
               <div className="text-sm font-semibold text-[var(--text-primary)]">{result.name}</div>
               <div className="text-xs text-[var(--text-muted)] font-mono tabular-nums">

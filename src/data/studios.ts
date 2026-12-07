@@ -1,6 +1,6 @@
 import { StudioMeta } from '../types/omniforge';
 
-export const STUDIO_TILE_TINTS = ['#1F5F66', '#2E5E8A', '#4A5A52', '#3E5E6E'] as const;
+export const STUDIO_TILE_TINTS = ['#466B78', '#5E5546', '#3B584B', '#524D47'] as const;
 
 export const STUDIOS: StudioMeta[] = [
   {
@@ -11,11 +11,11 @@ export const STUDIOS: StudioMeta[] = [
     definition:
       'Document Studio is a local-first PDF and office document suite running pdf-lib, pdf.js, and client-side OCR in Web Workers with zero uploads.',
     iconName: 'FileText',
-    accentFrom: '#F2C94C',
-    accentTo: '#E5B84B',
-    signatureAccent: '#F2C94C',
+    accentFrom: '#A85C28',
+    accentTo: '#C96E32',
+    signatureAccent: '#A85C28',
     signatureMotif: 'paper-stack',
-    tileTint: '#4A5A52',
+    tileTint: '#5E5546',
     flagshipTools: ['pdf-studio', 'pdf-editor', 'merge-pdf', 'ocr-pdf', 'scan-document', 'redact-pdf'],
     targetCount: 120,
   },
@@ -27,11 +27,11 @@ export const STUDIOS: StudioMeta[] = [
     definition:
       'Image Studio combines classic pixel/vector utilities with on-device AI background removal, 2x/4x super-resolution upscaling, and object inpainting.',
     iconName: 'Image',
-    accentFrom: '#E8739A',
-    accentTo: '#F472B6',
-    signatureAccent: '#E8739A',
+    accentFrom: '#B44332',
+    accentTo: '#D95743',
+    signatureAccent: '#B44332',
     signatureMotif: 'filmstrip',
-    tileTint: '#3E5E6E',
+    tileTint: '#466B78',
     flagshipTools: ['photo-editor', 'screenshot-studio', 'ai-remove-background', 'ai-upscale-image', 'image-compressor', 'image-to-svg'],
     targetCount: 110,
   },
@@ -43,11 +43,11 @@ export const STUDIOS: StudioMeta[] = [
     definition:
       'Video Studio provides frame-accurate browser video trimming, speed control, social reframing, subtitle cue editing, and multitrack timeline assembly.',
     iconName: 'Film',
-    accentFrom: '#8B7CF6',
-    accentTo: '#6E9BF5',
-    signatureAccent: '#8B7CF6',
+    accentFrom: '#3B567D',
+    accentTo: '#4E72A4',
+    signatureAccent: '#3B567D',
     signatureMotif: 'timeline-strip',
-    tileTint: '#2E5E8A',
+    tileTint: '#3F5A66',
     flagshipTools: ['video-editor', 'automatic-subtitles', 'compress-video', 'video-to-gif', 'social-video-formats'],
     targetCount: 30,
   },
@@ -59,11 +59,11 @@ export const STUDIOS: StudioMeta[] = [
     definition:
       'Audio Studio runs Web Audio API DSP, waveform trimming, silence removal, noise reduction with before/after comparison, and local speech-to-text.',
     iconName: 'Headphones',
-    accentFrom: '#34D399',
-    accentTo: '#2BD9A9',
-    signatureAccent: '#34D399',
+    accentFrom: '#2B6E4F',
+    accentTo: '#3D8C66',
+    signatureAccent: '#2B6E4F',
     signatureMotif: 'waveform',
-    tileTint: '#1F5F66',
+    tileTint: '#3B584B',
     flagshipTools: ['podcast-editor', 'speech-to-text', 'noise-reduction', 'audio-trimmer', 'audio-spectrogram'],
     targetCount: 35,
   },
@@ -75,11 +75,11 @@ export const STUDIOS: StudioMeta[] = [
     definition:
       'Data Studio parses, cleans, profiles, charts, and converts CSV, JSON, YAML, TSV, TypeScript interfaces, and SQL INSERT statements offline.',
     iconName: 'Database',
-    accentFrom: '#4FA3E3',
-    accentTo: '#2BC9F1',
-    signatureAccent: '#4FA3E3',
+    accentFrom: '#466B78',
+    accentTo: '#5C8594',
+    signatureAccent: '#466B78',
     signatureMotif: 'grid-cells',
-    tileTint: '#2E5E8A',
+    tileTint: '#466B78',
     flagshipTools: ['csv-studio', 'json-studio', 'csv-charts', 'jsonpath-tester', 'mock-data-generator'],
     targetCount: 45,
   },
@@ -91,11 +91,11 @@ export const STUDIOS: StudioMeta[] = [
     definition:
       'Developer Studio delivers offline formatters, encoders, cryptographic generators, network CIDR calculators, and sandboxed HTML/CSS/JS playgrounds.',
     iconName: 'Code2',
-    accentFrom: '#2BD9A9',
-    accentTo: '#2BC9F1',
-    signatureAccent: '#2BD9A9',
+    accentFrom: '#2F5C58',
+    accentTo: '#407A75',
+    signatureAccent: '#2F5C58',
     signatureMotif: 'terminal',
-    tileTint: '#1F5F66',
+    tileTint: '#3B584B',
     flagshipTools: ['regex-tester', 'jwt-decoder', 'http-client', 'diff-checker', 'hash-generator', 'html-css-js-playground'],
     targetCount: 140,
   },
@@ -105,13 +105,13 @@ export const STUDIOS: StudioMeta[] = [
     shortName: 'Design',
     tagline: 'Design Editor with templates, OKLCH color tools, CSS generators & SVG suite.',
     definition:
-      'Design Studio includes a template-driven Design Editor, WCAG contrast checker, glassmorphism/mesh CSS generators, type scales, and SVG optimization.',
+      'Design Studio includes a template-driven Design Editor, WCAG contrast checker, mesh CSS generators, type scales, and SVG optimization.',
     iconName: 'Palette',
-    accentFrom: '#F472B6',
-    accentTo: '#E8739A',
-    signatureAccent: '#F472B6',
+    accentFrom: '#8E435A',
+    accentTo: '#B35975',
+    signatureAccent: '#8E435A',
     signatureMotif: 'gradient-swatch',
-    tileTint: '#3E5E6E',
+    tileTint: '#524D47',
     flagshipTools: ['design-editor', 'color-picker', 'contrast-checker', 'gradient-generator', 'svg-optimizer'],
     targetCount: 60,
   },
@@ -123,11 +123,11 @@ export const STUDIOS: StudioMeta[] = [
     definition:
       'Text Studio handles sanitized Markdown authoring, regex find-and-replace, entity extraction, text redaction, and Unicode typography transformations.',
     iconName: 'Type',
-    accentFrom: '#7DD3FC',
-    accentTo: '#2BC9F1',
-    signatureAccent: '#7DD3FC',
+    accentFrom: '#4A5B6B',
+    accentTo: '#62768A',
+    signatureAccent: '#4A5B6B',
     signatureMotif: 'type-specimen',
-    tileTint: '#3E5E6E',
+    tileTint: '#3F5A66',
     flagshipTools: ['markdown-editor', 'text-analyzer', 'text-diff', 'fancy-text-generator', 'text-redactor'],
     targetCount: 70,
   },
@@ -139,11 +139,11 @@ export const STUDIOS: StudioMeta[] = [
     definition:
       'Business Studio generates printable PDF invoices, quotes, purchase orders, POS receipts, e-signable contracts, and financial ROI/ROAS calculations locally.',
     iconName: 'Briefcase',
-    accentFrom: '#E5B84B',
-    accentTo: '#F2C94C',
-    signatureAccent: '#E5B84B',
+    accentFrom: '#8C671E',
+    accentTo: '#B28429',
+    signatureAccent: '#8C671E',
     signatureMotif: 'invoice-card',
-    tileTint: '#4A5A52',
+    tileTint: '#5E5546',
     flagshipTools: ['invoice-generator', 'gst-invoice', 'pos-billing', 'business-contracts', 'profit-margin-calculator'],
     targetCount: 40,
   },
@@ -155,11 +155,11 @@ export const STUDIOS: StudioMeta[] = [
     definition:
       'Social Studio creates platform-exact graphics with safe-area overlays for Instagram, X, LinkedIn, and YouTube alongside character counters and thread splitters.',
     iconName: 'Share2',
-    accentFrom: '#FB9C7C',
-    accentTo: '#E8739A',
-    signatureAccent: '#FB9C7C',
+    accentFrom: '#C24D2C',
+    accentTo: '#E65C35',
+    signatureAccent: '#C24D2C',
     signatureMotif: 'safe-frame',
-    tileTint: '#3E5E6E',
+    tileTint: '#524D47',
     flagshipTools: ['social-image-maker', 'youtube-thumbnail', 'thread-splitter', 'social-character-counter', 'meme-generator'],
     targetCount: 35,
   },
@@ -171,11 +171,11 @@ export const STUDIOS: StudioMeta[] = [
     definition:
       'Utilities Hub groups scientific math, unit conversions, compound interest and EMI calculators, world clocks, QR/barcode generation, and acoustic tools.',
     iconName: 'Calculator',
-    accentFrom: '#2BC9F1',
-    accentTo: '#56C1F2',
-    signatureAccent: '#2BC9F1',
+    accentFrom: '#466B78',
+    accentTo: '#598494',
+    signatureAccent: '#466B78',
     signatureMotif: 'constellation',
-    tileTint: '#1F5F66',
+    tileTint: '#466B78',
     flagshipTools: ['scientific-calculator-pro', 'qr-code-generator', 'barcode-generator', 'compound-interest', 'pomodoro-timer'],
     targetCount: 95,
   },
@@ -187,11 +187,11 @@ export const STUDIOS: StudioMeta[] = [
     definition:
       'Security Vault executes Web Crypto AES-256-GCM encryption, Ed25519/RSA key generation, TOTP codes, EXIF stripping, and permanent document redaction.',
     iconName: 'ShieldCheck',
-    accentFrom: '#F87171',
-    accentTo: '#FB9C7C',
-    signatureAccent: '#F87171',
+    accentFrom: '#992F2F',
+    accentTo: '#BF3E3E',
+    signatureAccent: '#992F2F',
     signatureMotif: 'vault-shield',
-    tileTint: '#4A5A52',
+    tileTint: '#524D47',
     flagshipTools: ['password-generator', 'encrypt-file', 'totp-generator', 'key-pair-generator', 'exif-remover'],
     targetCount: 45,
   },
@@ -203,11 +203,11 @@ export const STUDIOS: StudioMeta[] = [
     definition:
       'Product & Files Studio unifies screen recording, device framing, magic-byte file inspection, ZIP tools, encrypted P2P WebRTC file transfer, and Share-for-Review.',
     iconName: 'Layers',
-    accentFrom: '#6E9BF5',
-    accentTo: '#8B7CF6',
-    signatureAccent: '#6E9BF5',
+    accentFrom: '#4C5678',
+    accentTo: '#626F99',
+    signatureAccent: '#4C5678',
     signatureMotif: 'browser-chrome',
-    tileTint: '#2E5E8A',
+    tileTint: '#3F5A66',
     flagshipTools: ['screen-recorder', 'device-mockups', 'p2p-file-share', 'share-for-review', 'collab-whiteboard', 'zip-creator'],
     targetCount: 25,
   },
@@ -217,14 +217,9 @@ export const STUDIO_MAP: Record<string, StudioMeta> = Object.fromEntries(
   STUDIOS.map((s) => [s.id, s])
 );
 
-export function getToolRating(slug: string): string {
-  let hash = 0;
-  for (let i = 0; i < slug.length; i++) {
-    hash = (hash * 31 + slug.charCodeAt(i)) >>> 0;
-  }
-  const tenths = 6 + (hash % 4); // 4.6 .. 4.9
-  return `4.${tenths}`;
-}
+export const STUDIO_INDEX_CODE: Record<string, string> = Object.fromEntries(
+  STUDIOS.map((s, idx) => [s.id, String(idx + 1).padStart(2, '0')])
+);
 
 export function getToolTileTint(slug: string, studioId: string): string {
   const st = STUDIO_MAP[studioId];

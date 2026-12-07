@@ -1,30 +1,30 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OmniForge – Local-First Browser Mega Toolbox & Creative Studios</title>
+    <title>OmniForge — Local-First Digital Utility Workshop &amp; 13 Studios</title>
     <meta
       name="description"
-      content="850+ local-first browser tools across 13 studios for PDFs, images, video, audio, data, developer utilities, and workflows. Zero uploads, works offline."
+      content="850+ precision browser tools across 13 studios for PDFs, images, video, audio, data, code, and encrypted workflows. 100% client-side, zero uploads, offline-ready."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="OmniForge" />
-    <meta property="og:title" content="OmniForge – Local-First Browser Mega Toolbox & Creative Studios" />
+    <meta property="og:title" content="OmniForge — Local-First Digital Utility Workshop &amp; 13 Studios" />
     <meta
       property="og:description"
-      content="850+ local-first browser tools across 13 studios for PDFs, images, video, audio, data, developer utilities, and workflows. Zero uploads, works offline."
+      content="850+ precision browser tools across 13 studios for PDFs, images, video, audio, data, code, and encrypted workflows. 100% client-side, zero uploads, offline-ready."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="OmniForge – Local-First Browser Mega Toolbox & Creative Studios" />
+    <meta name="twitter:title" content="OmniForge — Local-First Digital Utility Workshop &amp; 13 Studios" />
     <meta
       name="twitter:description"
-      content="850+ local-first browser tools across 13 studios. 100% client-side processing with zero uploads."
+      content="850+ precision browser tools across 13 studios. 100% client-side processing with zero uploads."
     />
-    <meta name="theme-color" content="#0A0D0E" />
+    <meta name="theme-color" content="#F4F1E9" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="OmniForge" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -33,14 +33,19 @@
       (function () {
         try {
           var raw = localStorage.getItem('omniforge_settings_v1');
-          var theme = raw ? JSON.parse(raw).theme : 'dark';
+          var theme = raw ? (JSON.parse(raw).theme || 'light') : 'light';
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          var isDark = theme === 'dark' || theme === 'high-contrast' || (theme === 'system' && prefersDark);
+          var isDark = theme === 'dark' || (theme === 'system' && prefersDark);
           var root = document.documentElement;
+          root.setAttribute('data-theme', theme);
           if (isDark) root.classList.add('dark'); else root.classList.remove('dark');
-          if (theme === 'high-contrast') root.classList.add('high-contrast'); else root.classList.remove('high-contrast');
+          if (theme === 'high-contrast') {
+            root.classList.add('high-contrast');
+          } else {
+            root.classList.remove('high-contrast');
+          }
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', isDark ? '#0A0D0E' : '#F3F6F6');
+          if (meta) meta.setAttribute('content', isDark ? '#191B1A' : '#F4F1E9');
         } catch (e) {}
       })();
     </script>
@@ -51,7 +56,7 @@
           {
             "@type": "Organization",
             "name": "OmniForge",
-            "description": "Local-first, zero-upload browser mega toolbox across 13 studios.",
+            "description": "Local-first, zero-upload digital utility workshop across 13 studios.",
             "url": "/"
           },
           {
@@ -68,7 +73,7 @@
       }
     </script>
   </head>
-  <body class="antialiased selection:bg-cyan-500/30 selection:text-cyan-100">
+  <body class="antialiased selection:bg-[#E65C35]/20 selection:text-[#20211F] dark:selection:text-[#F4F1E9]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -514,7 +514,7 @@ export const MediaWorkbench: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => setMetronomeOn((v) => !v)}
-                  className={`px-3 py-1.5 rounded-lg font-medium flex items-center gap-1 ${metronomeOn ? 'bg-emerald-500 text-slate-950' : 'border border-[var(--border)] bg-[var(--bg-control)] text-[var(--text-primary)]'}`}
+                  className={`px-3 py-1.5 rounded-[4px] font-medium flex items-center gap-1 ${metronomeOn ? 'bg-[var(--accent-cta-bg)] text-[var(--accent-cta-text)]' : 'border border-[var(--border)] bg-[var(--bg-control)] text-[var(--text-primary)]'}`}
                 >
                   <Volume2 className="w-3.5 h-3.5" /> {metronomeOn ? 'Stop Metronome' : 'Start Metronome'}
                 </button>
@@ -636,9 +636,9 @@ export const MediaWorkbench: React.FC<Props> = ({
       </div>
 
       {result && (
-        <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent)]/5 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="rounded-[4px] border border-[var(--accent)]/50 bg-[var(--bg-card)] p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+            <CheckCircle2 className="w-5 h-5 text-[var(--status-ok)]" />
             <div>
               <div className="text-sm font-semibold text-[var(--text-primary)]">{result.name}</div>
               <div className="text-xs text-[var(--text-muted)] font-mono tabular-nums">{formatBytes(result.size)} · {result.mimeType}</div>

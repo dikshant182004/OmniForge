@@ -13,6 +13,16 @@ interface Props {
 
 const CHANNEL_NAME = 'omniforge-p2p-local-signal';
 
+type TransferPhase =
+  | 'IDLE'
+  | 'GATHERING_ICE'
+  | 'WAITING_PEER'
+  | 'CONNECTING'
+  | 'CONNECTED'
+  | 'TRANSFERRING'
+  | 'COMPLETED'
+  | 'FAILED';
+
 export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProduced }) => {
   const [role, setRole] = useState<'sender' | 'receiver'>('sender');
   const [roomCode, setRoomCode] = useState(() =>
@@ -22,7 +32,8 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
   const [fileToSend, setFileToSend] = useState<File | null>(() =>
     initialArtifact ? new File([initialArtifact.blob], initialArtifact.name, { type: initialArtifact.mimeType }) : null
   );
-  const [connState, setConnState] = useState<string>('idle');
+  const [phase, setPhase] = useState<TransferPhase>('IDLE');
+  const [connDetail, setConnDetail] = useState<string>('Ready to create or join a local WebRTC pairing session');
   const [offerSdp, setOfferSdp] = useState('');
   const [answerSdp, setAnswerSdp] = useState('');
   const [remoteSdpInput, setRemoteSdpInput] = useState('');
@@ -48,8 +59,14 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
     let chunks: ArrayBuffer[] = [];
     let receivedBytes = 0;
 
-    dc.onopen = () => setConnState('connected (DTLS-encrypted WebRTC channel open)');
-    dc.onclose = () => setConnState('closed');
+    dc.onopen = () => {
+      setPhase('CONNECTED');
+      setConnDetail('DTLS-encrypted WebRTC DataChannel active');
+    };
+    dc.onclose = () => {
+      setPhase('IDLE');
+      setConnDetail('Peer channel closed');
+    };
     dc.onmessage = (ev) => {
       if (typeof ev.data === 'string') {
         const msg = JSON.parse(ev.data);
@@ -58,6 +75,8 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
           chunks = [];
           receivedBytes = 0;
           setProgressPct(0);
+          setPhase('TRANSFERRING');
+          setConnDetail(`Receiving ${msg.name} (${formatBytes(msg.size)})`);
         } else if (msg.type === 'eof' && incomingMeta) {
           const blob = new Blob(chunks, { type: incomingMeta.mimeType });
           const art = createArtifact(blob, incomingMeta.name, incomingMeta.mimeType, {
@@ -67,6 +86,8 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
           setReceivedFiles((prev) => [art, ...prev]);
           onArtifactProduced?.(art);
           setProgressPct(100);
+          setPhase('COMPLETED');
+          setConnDetail(`Transfer complete: ${incomingMeta.name}`);
           incomingMeta = null;
         }
       } else if (ev.data instanceof ArrayBuffer && incomingMeta) {
@@ -85,8 +106,9 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
       const msg = ev.data;
       if (!msg || msg.room !== roomCode) return;
       if (msg.kind === 'offer' && role === 'receiver') {
-        await acceptOfferAndCreateAnswer(msg.sdp, true);
+        await acceptOfferAndCreateAnswer(msg.sdp);
       } else if (msg.kind === 'answer' && role === 'sender' && pcRef.current) {
+        setPhase('CONNECTING');
         await pcRef.current.setRemoteDescription(JSON.parse(msg.sdp));
       }
     };
@@ -97,7 +119,8 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
     pcRef.current?.close();
     const pc = new RTCPeerConnection({ iceServers: [] });
     pcRef.current = pc;
-    setConnState('gathering ICE candidates…');
+    setPhase('GATHERING_ICE');
+    setConnDetail('Gathering local ICE candidates…');
 
     const dc = pc.createDataChannel('omniforge-transfer', { ordered: true });
     setupDataChannel(dc);
@@ -106,7 +129,8 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
       if (!e.candidate && pc.localDescription) {
         const sdp = JSON.stringify(pc.localDescription);
         setOfferSdp(sdp);
-        setConnState('offer ready (waiting for peer answer)');
+        setPhase('WAITING_PEER');
+        setConnDetail('Offer created — waiting for receiver on same room or remote SDP answer');
         bcRef.current?.postMessage({ room: roomCode, kind: 'offer', sdp });
       }
     };
@@ -115,24 +139,22 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
     await pc.setLocalDescription(offer);
   };
 
-  const acceptOfferAndCreateAnswer = async (rawSdp: string, viaBc = false) => {
+  const acceptOfferAndCreateAnswer = async (rawSdp: string) => {
     try {
       pcRef.current?.close();
       const pc = new RTCPeerConnection({ iceServers: [] });
       pcRef.current = pc;
-      setConnState('creating WebRTC answer…');
+      setPhase('CONNECTING');
+      setConnDetail('Creating WebRTC answer SDP…');
       pc.ondatachannel = (ev) => setupDataChannel(ev.channel);
 
       pc.onicecandidate = (e) => {
         if (!e.candidate && pc.localDescription) {
           const sdp = JSON.stringify(pc.localDescription);
           setAnswerSdp(sdp);
-          setConnState('answer ready');
-          if (viaBc) {
-            bcRef.current?.postMessage({ room: roomCode, kind: 'answer', sdp });
-          } else {
-            bcRef.current?.postMessage({ room: roomCode, kind: 'answer', sdp });
-          }
+          setPhase('WAITING_PEER');
+          setConnDetail('Answer ready — awaiting DTLS handshake completion');
+          bcRef.current?.postMessage({ room: roomCode, kind: 'answer', sdp });
         }
       };
 
@@ -140,23 +162,28 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
       const ans = await pc.createAnswer();
       await pc.setLocalDescription(ans);
     } catch {
-      setConnState('invalid offer SDP');
+      setPhase('FAILED');
+      setConnDetail('Invalid offer SDP payload');
     }
   };
 
   const applySenderAnswer = async () => {
     if (!pcRef.current || !remoteSdpInput.trim()) return;
     try {
+      setPhase('CONNECTING');
       await pcRef.current.setRemoteDescription(JSON.parse(remoteSdpInput));
-      setConnState('remote answer applied');
+      setConnDetail('Remote answer applied — opening DataChannel…');
     } catch {
-      setConnState('invalid answer SDP');
+      setPhase('FAILED');
+      setConnDetail('Invalid answer SDP payload');
     }
   };
 
   const sendSelectedFile = async () => {
     if (!fileToSend || !dcRef.current || dcRef.current.readyState !== 'open') return;
     const dc = dcRef.current;
+    setPhase('TRANSFERRING');
+    setConnDetail(`Streaming ${fileToSend.name}…`);
     dc.send(JSON.stringify({ type: 'meta', name: fileToSend.name, mimeType: fileToSend.type || 'application/octet-stream', size: fileToSend.size }));
     const buf = await fileToSend.arrayBuffer();
     const chunkSize = 16384;
@@ -169,30 +196,43 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
     }
     dc.send(JSON.stringify({ type: 'eof' }));
     setProgressPct(100);
+    setPhase('COMPLETED');
+    setConnDetail(`Sent ${fileToSend.name} cleanly over DTLS DataChannel`);
   };
+
+  const phaseColor =
+    phase === 'CONNECTED' || phase === 'COMPLETED'
+      ? 'text-[var(--status-ok)]'
+      : phase === 'FAILED'
+      ? 'text-[var(--status-err)]'
+      : 'text-[var(--accent)]';
 
   return (
     <div className="space-y-6">
-      <div className="ot-panel rounded-2xl p-6">
+      {/* Header Instrument Panel */}
+      <div className="of-sheet p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-400">
-              <Radio className="h-4 w-4" />
-              <span>WebRTC P2P Encrypted File Share</span>
+          <div className="max-w-2xl space-y-1.5">
+            <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--tech-blue)]">
+              <Radio className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <span>WEBRTC P2P TRANSFER INSTRUMENT · ZERO SERVER RELAY</span>
             </div>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
-              Direct browser-to-browser transfer with zero server relay
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+              Direct Peer-to-Peer File Transfer
             </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              Files travel over a DTLS-encrypted WebRTC DataChannel. Auto-pairs across browser tabs on this machine via BroadcastChannel, or exchange Offer/Answer SDP directly across devices.
+            <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+              Streams binary chunks directly across a DTLS-encrypted WebRTC DataChannel. Auto-pairs across browser tabs on the same host via BroadcastChannel or manual Offer/Answer SDP exchange across devices.
             </p>
           </div>
-          <div className="inline-flex rounded-xl border border-slate-200 p-1 dark:border-slate-700">
+
+          <div className="inline-flex border border-[var(--border)] bg-[var(--bg-control)] p-1 shrink-0">
             <button
               type="button"
               onClick={() => setRole('sender')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                role === 'sender' ? 'bg-cyan-500 text-slate-950' : 'text-slate-500 dark:text-slate-300'
+              className={`px-3.5 py-1.5 font-mono text-xs font-semibold transition ${
+                role === 'sender'
+                  ? 'bg-[var(--accent-cta-bg)] text-[var(--accent-cta-text)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               Sender
@@ -200,8 +240,10 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
             <button
               type="button"
               onClick={() => setRole('receiver')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                role === 'receiver' ? 'bg-cyan-500 text-slate-950' : 'text-slate-500 dark:text-slate-300'
+              className={`px-3.5 py-1.5 font-mono text-xs font-semibold transition ${
+                role === 'receiver'
+                  ? 'bg-[var(--accent-cta-bg)] text-[var(--accent-cta-text)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               Receiver
@@ -211,17 +253,18 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="ot-panel rounded-2xl p-5 lg:col-span-4 space-y-4">
+        {/* Pairing & Channel State Console */}
+        <div className="of-sheet p-5 lg:col-span-4 space-y-4">
           <div>
-            <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Session Pairing Code
+            <label className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+              Session Room Code
             </label>
-            <div className="mt-1 flex items-center gap-2">
+            <div className="mt-1.5 flex items-center gap-2">
               <input
                 type="text"
                 value={roomCode}
                 onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-                className="w-full rounded-xl border border-slate-200 bg-white/70 px-3 py-2 font-mono text-sm font-bold tracking-widest text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="of-control w-full px-3 py-2 font-mono text-sm font-bold tracking-widest"
               />
               <button
                 type="button"
@@ -230,44 +273,51 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1800);
                 }}
-                className="rounded-xl border border-slate-200 p-2.5 dark:border-slate-700"
+                className="of-control p-2.5"
                 aria-label="Copy room code"
               >
-                {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+                {copied ? <Check className="h-4 w-4 text-[var(--status-ok)]" /> : <Copy className="h-4 w-4" />}
               </button>
             </div>
           </div>
 
           {qrUrl && (
-            <div className="flex flex-col items-center rounded-2xl border border-slate-200/70 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <img src={qrUrl} alt="P2P pairing QR code" className="h-40 w-40 rounded-lg" />
-              <span className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-                Room #{roomCode} · Local DTLS Encryption
+            <div className="flex flex-col items-center border border-[var(--border)] bg-white p-4">
+              <img src={qrUrl} alt="P2P pairing QR code" className="h-40 w-40" />
+              <span className="mt-2 font-mono text-[10px] text-[#20211F]">
+                ROOM #{roomCode} · DTLS PEER LINK
               </span>
             </div>
           )}
 
-          <div className="rounded-xl border border-cyan-500/25 bg-cyan-500/5 px-3 py-2.5 text-xs text-slate-600 dark:text-slate-300">
-            <div className="flex items-center gap-1.5 font-semibold text-cyan-600 dark:text-cyan-400">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Channel Status</span>
+          {/* Explicit Connection State Instrument Readout */}
+          <div className="border border-[var(--border)] bg-[var(--bg-card)] p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between font-mono text-[10px] uppercase">
+              <span className="inline-flex items-center gap-1.5 text-[var(--text-dim)]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[var(--status-ok)]" />
+                <span>CHANNEL STATE</span>
+              </span>
+              <span className={`font-semibold ${phaseColor}`}>{phase}</span>
             </div>
-            <div className="mt-0.5 font-mono text-[11px]">{connState}</div>
+            <div className="font-mono text-[11px] leading-snug text-[var(--text-muted)]">
+              {connDetail}
+            </div>
           </div>
         </div>
 
-        <div className="ot-panel rounded-2xl p-5 lg:col-span-8 space-y-5">
+        {/* Active Transfer Bench */}
+        <div className="of-sheet p-5 lg:col-span-8 space-y-5">
           {role === 'sender' ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  1. Pick file & create WebRTC offer
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-soft)] pb-3">
+                <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+                  01 / Select File &amp; Open Peer Channel
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={createSenderOffer}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-cta-bg)] px-4 py-2 text-xs font-semibold text-[var(--accent-cta-text)]"
+                    className="of-cta inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold"
                   >
                     <Share2 className="h-3.5 w-3.5" />
                     <span>Create Peer Offer</span>
@@ -280,7 +330,7 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
                       onArtifactProduced?.(art);
                       saveBlobLocally(art.blob, art.name);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-control)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-hover)]"
+                    className="of-control inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>Export Pairing Card</span>
@@ -288,16 +338,16 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-cyan-500/40 bg-cyan-500/5 px-4 py-4 text-xs">
-                <div className="flex items-center gap-2.5">
-                  <Upload className="h-4 w-4 text-cyan-400" />
-                  <span className="font-medium text-slate-800 dark:text-slate-200">
+              <label className="of-draft-grid flex cursor-pointer items-center justify-between border border-dashed border-[var(--border-strong)] bg-[var(--bg-card)] px-4 py-5 text-xs hover:border-[var(--accent)]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Upload className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                  <span className="truncate font-medium text-[var(--text-primary)]">
                     {fileToSend
                       ? `${fileToSend.name} (${formatBytes(fileToSend.size)})`
                       : 'Choose any file to stream peer-to-peer'}
                   </span>
                 </div>
-                <span className="text-cyan-500 font-semibold">Browse</span>
+                <span className="font-mono font-semibold text-[var(--accent)] shrink-0 ml-2">BROWSE</span>
                 <input
                   type="file"
                   className="hidden"
@@ -306,13 +356,13 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
               </label>
 
               {offerSdp && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-500">Sender Offer SDP (auto-broadcast to same-origin tabs, or copy to remote peer)</span>
+                <div className="space-y-2 border border-[var(--border)] bg-[var(--bg-card)] p-3.5">
+                  <div className="flex items-center justify-between font-mono text-[11px]">
+                    <span className="text-[var(--text-muted)]">Sender Offer SDP</span>
                     <button
                       type="button"
                       onClick={() => navigator.clipboard?.writeText(offerSdp)}
-                      className="text-cyan-400 hover:underline"
+                      className="of-link font-semibold hover:underline"
                     >
                       Copy Offer
                     </button>
@@ -321,20 +371,20 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
                     readOnly
                     value={offerSdp}
                     rows={3}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-950 p-2.5 font-mono text-[11px] text-cyan-300 dark:border-slate-800"
+                    className="w-full border border-[var(--border)] bg-[var(--bg-page-deep)] p-2.5 font-mono text-[11px] text-[var(--text-primary)]"
                   />
                   <div className="flex gap-2">
                     <input
                       type="text"
                       value={remoteSdpInput}
                       onChange={(e) => setRemoteSdpInput(e.target.value)}
-                      placeholder="Paste remote Receiver Answer SDP here (if on another device)…"
-                      className="flex-1 rounded-xl border border-slate-200 bg-white/70 px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+                      placeholder="Paste remote Receiver Answer SDP (cross-device)…"
+                      className="of-control flex-1 px-3 py-2 font-mono text-xs"
                     />
                     <button
                       type="button"
                       onClick={applySenderAnswer}
-                      className="rounded-xl border border-cyan-500/40 px-3 py-2 text-xs font-semibold text-cyan-400"
+                      className="of-control px-3 py-2 font-mono text-xs font-semibold text-[var(--accent)]"
                     >
                       Pair
                     </button>
@@ -343,9 +393,9 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
               )}
 
               <div className="flex items-center justify-between gap-3 pt-2">
-                <div className="flex-1 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                <div className="flex-1 h-2 overflow-hidden border border-[var(--border)] bg-[var(--bg-control)]">
                   <div
-                    className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all"
+                    className="h-full bg-[var(--accent)] transition-all"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
@@ -353,7 +403,7 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
                   type="button"
                   disabled={!fileToSend || dcRef.current?.readyState !== 'open'}
                   onClick={sendSelectedFile}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 disabled:opacity-40"
+                  className="of-cta inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:opacity-40"
                 >
                   <ArrowLeftRight className="h-3.5 w-3.5" />
                   <span>Send File ({progressPct}%)</span>
@@ -362,36 +412,40 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
             </>
           ) : (
             <>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Receiver Mode — Waiting on Room #{roomCode}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                If Sender is open in another tab with the same Room Code, pairing happens automatically. For separate devices, paste the Sender Offer SDP below.
-              </p>
+              <div className="border-b border-[var(--border-soft)] pb-3">
+                <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+                  Receiver Mode — Listening on Room #{roomCode}
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  Same-browser tabs pair automatically on matching Room Codes. For separate devices, paste the Sender Offer SDP below.
+                </p>
+              </div>
+
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={remoteSdpInput}
                   onChange={(e) => setRemoteSdpInput(e.target.value)}
                   placeholder="Paste Sender Offer SDP…"
-                  className="flex-1 rounded-xl border border-slate-200 bg-white/70 px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
+                  className="of-control flex-1 px-3 py-2 font-mono text-xs"
                 />
                 <button
                   type="button"
                   onClick={() => acceptOfferAndCreateAnswer(remoteSdpInput)}
-                  className="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950"
+                  className="of-cta px-4 py-2 text-xs font-semibold"
                 >
                   Accept Offer
                 </button>
               </div>
+
               {answerSdp && (
-                <div className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-slate-400">Your Answer SDP (send back to Sender if remote):</span>
+                <div className="space-y-1 border border-[var(--border)] bg-[var(--bg-card)] p-3.5">
+                  <div className="flex justify-between font-mono text-[11px]">
+                    <span className="text-[var(--text-muted)]">Your Answer SDP</span>
                     <button
                       type="button"
                       onClick={() => navigator.clipboard?.writeText(answerSdp)}
-                      className="text-cyan-400 hover:underline"
+                      className="of-link font-semibold hover:underline"
                     >
                       Copy Answer
                     </button>
@@ -400,32 +454,36 @@ export const P2PShareView: React.FC<Props> = ({ initialArtifact, onArtifactProdu
                     readOnly
                     value={answerSdp}
                     rows={3}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-950 p-2.5 font-mono text-[11px] text-emerald-300 dark:border-slate-800"
+                    className="w-full border border-[var(--border)] bg-[var(--bg-page-deep)] p-2.5 font-mono text-[11px] text-[var(--text-primary)]"
                   />
                 </div>
               )}
 
               {receivedFiles.length > 0 && (
                 <div className="space-y-2 pt-2">
-                  <div className="text-xs font-semibold text-emerald-400">Received Peer Files</div>
-                  {receivedFiles.map((rf) => (
-                    <div
-                      key={rf.id}
-                      className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs"
-                    >
-                      <span className="font-medium text-slate-900 dark:text-white">
-                        {rf.name} ({formatBytes(rf.size)})
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => saveBlobLocally(rf.blob, rf.name)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1 font-semibold text-slate-950"
+                  <div className="font-mono text-xs font-semibold uppercase text-[var(--status-ok)]">
+                    Received Peer Artifacts ({receivedFiles.length})
+                  </div>
+                  <div className="divide-y divide-[var(--border-soft)] border border-[var(--status-ok)]/50 bg-[var(--bg-card)]">
+                    {receivedFiles.map((rf) => (
+                      <div
+                        key={rf.id}
+                        className="flex items-center justify-between px-4 py-2.5 text-xs"
                       >
-                        <Download className="h-3.5 w-3.5" />
-                        <span>Save</span>
-                      </button>
-                    </div>
-                  ))}
+                        <span className="font-mono font-medium text-[var(--text-primary)]">
+                          {rf.name} ({formatBytes(rf.size)})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => saveBlobLocally(rf.blob, rf.name)}
+                          className="of-cta inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>Save</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </>

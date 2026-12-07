@@ -54,11 +54,12 @@ async function main() {
       }
     });
 
-    // 1. Home & Obsidian Tide palette check
+    // 1. Home & Editorial Warm Paper palette check + anti-slop guardrails
     await page.goto(BASE_URL, { waitUntil: 'networkidle' });
     const themeInfo = await page.evaluate(() => {
       const rootStyle = getComputedStyle(document.documentElement);
       const bodyBg = getComputedStyle(document.body).backgroundColor;
+      const bodyText = document.body.innerText;
       return {
         theme: document.documentElement.getAttribute('data-theme'),
         bgPage: rootStyle.getPropertyValue('--bg-page').trim(),
@@ -67,43 +68,57 @@ async function main() {
         accent: rootStyle.getPropertyValue('--accent').trim(),
         bodyBg,
         h1: document.querySelector('h1')?.textContent?.trim(),
-        cards: document.querySelectorAll('.ot-card').length,
+        rowsOrCards: document.querySelectorAll('.of-sheet, .of-row, .ot-card').length,
+        hasTelemetrySlop: bodyText.includes('telemetry') && bodyText.includes('Live node'),
       };
     });
     checks.push({
-      name: 'Obsidian Tide Palette & Marketplace Home',
-      ok: themeInfo.theme === 'dark' && themeInfo.bgPage.toUpperCase() === '#0A0D0E' && themeInfo.accent.toUpperCase() === '#2BC9F1' && themeInfo.cards > 0,
+      name: 'Editorial Warm Paper Palette & Workshop Home',
+      ok:
+        themeInfo.theme === 'light' &&
+        themeInfo.bgPage.toUpperCase() === '#F4F1E9' &&
+        themeInfo.accent.toUpperCase() === '#E65C35' &&
+        themeInfo.rowsOrCards > 0 &&
+        !themeInfo.hasTelemetrySlop,
       detail: JSON.stringify(themeInfo),
     });
 
-    // 2. Bookmark + Light Theme persistence + Pre-paint no-FOUC check
+    // 2. Bookmark + Dark Graphite + High Contrast Theme persistence + Pre-paint no-FOUC check
     const bookmarkBtn = page.locator('button[aria-label*="Bookmark"], button[aria-label*="Pin"]').first();
     if (await bookmarkBtn.count()) await bookmarkBtn.click();
     await page.goto(`${BASE_URL}/#settings`, { waitUntil: 'domcontentloaded' });
-    await page.locator('button', { hasText: 'Light' }).first().click();
+    await page.locator('button', { hasText: 'Dark Graphite' }).first().click();
     await page.waitForTimeout(200);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    const lightPersist = await page.evaluate(() => ({
+    const darkPersist = await page.evaluate(() => ({
       dataTheme: document.documentElement.getAttribute('data-theme'),
+      bgPage: getComputedStyle(document.documentElement).getPropertyValue('--bg-page').trim(),
       settingsJson: localStorage.getItem('omniforge_settings_v1'),
     }));
+    await page.locator('button', { hasText: 'High Contrast (AAA)' }).first().click();
+    await page.waitForTimeout(100);
+    const highContrastOk = await page.evaluate(
+      () => document.documentElement.classList.contains('high-contrast')
+    );
     checks.push({
-      name: 'Light Theme Persistence, No-FOUC & Data Survival',
-      ok: lightPersist.dataTheme === 'light' && Boolean(lightPersist.settingsJson?.includes('"light"')),
-      detail: `theme=${lightPersist.dataTheme}, settingsLength=${lightPersist.settingsJson?.length ?? 0}`,
+      name: 'Dark Graphite & High Contrast Persistence + No-FOUC',
+      ok:
+        darkPersist.dataTheme === 'dark' &&
+        darkPersist.bgPage.toUpperCase() === '#191B1A' &&
+        Boolean(darkPersist.settingsJson?.includes('"dark"')) &&
+        highContrastOk,
+      detail: `theme=${darkPersist.dataTheme}, bg=${darkPersist.bgPage}, hc=${highContrastOk}, settingsLength=${darkPersist.settingsJson?.length ?? 0}`,
     });
-    // Switch back to Dark
-    await page.locator('button', { hasText: 'Obsidian Dark' }).first().click().catch(async () => {
-      await page.locator('button', { hasText: /^Dark/i }).first().click();
-    });
+    // Switch back to Warm Paper (Light)
+    await page.locator('button', { hasText: 'Warm Paper (Light)' }).first().click();
 
     // 3. 6-locale i18n switching
     const locales = ['es', 'fr', 'de', 'ja', 'hi', 'en'];
     let i18nOk = true;
     for (const loc of locales) {
-      const opt = page.locator('select option[value="' + loc + '"]').first();
-      if (await opt.count()) {
-        await page.locator('select').filter({ has: opt }).first().selectOption(loc);
+      const selectLoc = page.locator('select').filter({ has: page.locator(`option[value="${loc}"]`) }).first();
+      if (await selectLoc.count()) {
+        await selectLoc.selectOption(loc);
         await page.waitForTimeout(80);
       } else {
         i18nOk = false;
@@ -112,9 +127,10 @@ async function main() {
     checks.push({ name: '6-Locale i18n Switching', ok: i18nOk, detail: 'Tested en, es, fr, de, ja, hi' });
 
     // 4. Command Palette (Ctrl/Meta+K)
-    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+    await page.locator('main h1').first().waitFor({ state: 'visible' });
     await page.keyboard.press('Control+k');
-    const cmdInput = page.locator('input[placeholder*="Search" i], input[aria-label*="Command" i]').last();
+    const cmdInput = page.locator('input[aria-label="Command palette search"]');
     await cmdInput.waitFor({ state: 'visible', timeout: 4000 });
     await cmdInput.fill('compress pdf');
     await page.waitForTimeout(150);
@@ -131,8 +147,9 @@ async function main() {
       path.resolve(process.cwd(), 'qa/fixtures/sample.pdf'),
     ]);
     await page.locator('main button', { hasText: 'Run Merge PDF' }).click();
-    await page.locator('main button', { hasText: 'compress pdf' }).first().waitFor({ state: 'visible', timeout: 10000 });
-    await page.locator('main button', { hasText: 'compress pdf' }).first().click();
+    await page.locator('main button', { hasText: /^Download/ }).first().waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('main button', { hasText: /^compress pdf$/i }).first().waitFor({ state: 'visible', timeout: 5000 });
+    await page.locator('main button', { hasText: /^compress pdf$/i }).first().click();
     await page.locator('main h1', { hasText: 'Compress PDF' }).waitFor({ state: 'visible', timeout: 5000 });
     const trailVisible = await page.locator('main', { hasText: 'Pipeline Trail:' }).count();
     await page.locator('main button', { hasText: 'Run Compress PDF' }).click();
@@ -159,16 +176,18 @@ async function main() {
 
     // 7. SEO / AEO / GEO check across 10 diverse tool routes + /qa noindex
     const seoSlugs = [
-      'merge-pdf', 'compress-image', 'json-formatter', 'csv-to-json',
-      'qr-generator', 'password-generator', 'podcast-cleaner', 'video-to-gif',
+      'merge-pdf', 'image-compressor', 'json-formatter', 'csv-to-json',
+      'qr-code-generator', 'password-generator', 'noise-reduction', 'video-to-gif',
       'invoice-generator', 'word-counter',
     ];
     let seoOk = true;
     const seoFailures: string[] = [];
     for (const s of seoSlugs) {
       await page.goto(`${BASE_URL}/#tool/${s}`, { waitUntil: 'domcontentloaded' });
+      await page.locator('main h1').first().waitFor({ state: 'visible', timeout: 3000 });
+      await page.waitForTimeout(50);
       const seoData = await page.evaluate(() => {
-        const jsonLd = document.querySelector('script[type="application/ld+json"]')?.textContent ?? '';
+        const jsonLd = document.getElementById('omniforge-dynamic-ld')?.textContent ?? '';
         return {
           title: document.title,
           desc: document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '',
@@ -191,16 +210,28 @@ async function main() {
       detail: `10 routes checked (failures=${seoFailures.length}), /qa robots="${qaRobots}"`,
     });
 
-    // 8. Mobile 390px responsiveness check
-    await page.setViewportSize({ width: 390, height: 844 });
-    let mobileOk = true;
-    for (const r of ['', '#studio/pdf', '#tool/merge-pdf', '#settings']) {
-      await page.goto(`${BASE_URL}/${r}`, { waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(150);
-      const ov = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-      if (!ov) mobileOk = false;
+    // 8. Responsive Overflow Check (Desktop 1440px, Tablet 768px, Mobile 390px)
+    const routesToCheck = ['', '#studio/document', '#tool/merge-pdf', '#workflows', '#copilot', '#p2p', '#settings'];
+    const viewports = [
+      { width: 1440, height: 900, label: 'Desktop 1440px' },
+      { width: 768, height: 1024, label: 'Tablet 768px' },
+      { width: 390, height: 844, label: 'Mobile 390px' },
+    ];
+    const overflowFailures: string[] = [];
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      for (const r of routesToCheck) {
+        await page.goto(`${BASE_URL}/${r}`, { waitUntil: 'domcontentloaded' });
+        await page.waitForTimeout(150);
+        const ov = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+        if (!ov) overflowFailures.push(`${vp.label}:${r || 'home'}`);
+      }
     }
-    checks.push({ name: 'Mobile 390x844 Zero Horizontal Overflow', ok: mobileOk, detail: 'Checked Home, Studio, Tool, Settings' });
+    checks.push({
+      name: 'Multi-Viewport Zero Horizontal Overflow (1440 / 768 / 390)',
+      ok: overflowFailures.length === 0,
+      detail: overflowFailures.length === 0 ? 'All 21 route-viewport checks passed' : overflowFailures.join(', '),
+    });
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // 9. PWA & Offline Service Worker across 20 tool routes
@@ -228,15 +259,15 @@ async function main() {
     await context.setOffline(true);
     const offlineSlugs = [
       'merge-pdf', 'split-pdf', 'compress-pdf', 'rotate-pdf',
-      'compress-image', 'image-converter', 'background-remover', 'favicon-generator',
-      'csv-to-json', 'json-formatter', 'yaml-json-converter', 'regex-tester',
-      'qr-generator', 'password-generator', 'uuid-generator', 'hash-generator',
+      'image-compressor', 'image-converter', 'ai-remove-background', 'favicon-generator',
+      'csv-to-json', 'json-formatter', 'yaml-to-json', 'regex-tester',
+      'qr-code-generator', 'password-generator', 'uuid-generator', 'hash-generator',
       'invoice-generator', 'word-counter', 'markdown-editor', 'video-to-gif',
     ];
     let offlinePassCount = 0;
     for (const slug of offlineSlugs) {
       await page.goto(`${BASE_URL}/#tool/${slug}`, { waitUntil: 'domcontentloaded' }).catch(() => {});
-      const ok = await page.locator('main h1').isVisible().catch(() => false);
+      const ok = await page.locator('section[aria-label="Tool Documentation and FAQ"]').first().isVisible().catch(() => false);
       if (ok) offlinePassCount++;
     }
     await context.setOffline(false);
