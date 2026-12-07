@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OmniForge – Local-First Browser Mega Toolbox & Creative Studios</title>
+    <meta
+      name="description"
+      content="850+ local-first browser tools across 13 studios for PDFs, images, video, audio, data, developer utilities, and workflows. Zero uploads, works offline."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OmniForge" />
+    <meta property="og:title" content="OmniForge – Local-First Browser Mega Toolbox & Creative Studios" />
+    <meta
+      property="og:description"
+      content="850+ local-first browser tools across 13 studios for PDFs, images, video, audio, data, developer utilities, and workflows. Zero uploads, works offline."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="OmniForge – Local-First Browser Mega Toolbox & Creative Studios" />
+    <meta
+      name="twitter:description"
+      content="850+ local-first browser tools across 13 studios. 100% client-side processing with zero uploads."
+    />
+    <meta name="theme-color" content="#0A0D0E" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="OmniForge" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <script>
+      /* Apply saved theme before first paint (zero FOUC, zero storage schema wipe) */
+      (function () {
+        try {
+          var raw = localStorage.getItem('omniforge_settings_v1');
+          var theme = raw ? JSON.parse(raw).theme : 'dark';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = theme === 'dark' || theme === 'high-contrast' || (theme === 'system' && prefersDark);
+          var root = document.documentElement;
+          if (isDark) root.classList.add('dark'); else root.classList.remove('dark');
+          if (theme === 'high-contrast') root.classList.add('high-contrast'); else root.classList.remove('high-contrast');
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', isDark ? '#0A0D0E' : '#F3F6F6');
+        } catch (e) {}
+      })();
+    </script>
+    <script id="omniforge-site-ld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "OmniForge",
+            "description": "Local-first, zero-upload browser mega toolbox across 13 studios.",
+            "url": "/"
+          },
+          {
+            "@type": "WebSite",
+            "name": "OmniForge",
+            "url": "/",
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "/?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body class="antialiased selection:bg-cyan-500/30 selection:text-cyan-100">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

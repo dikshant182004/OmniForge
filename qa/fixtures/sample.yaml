@@ -1,0 +1,5 @@
+name: omniforge
+version: 2
+features:
+  - offline
+  - zero-uploads

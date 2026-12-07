@@ -1,0 +1,15 @@
+{
+  "store": {
+    "book": [
+      {
+        "title": "Local-First Craft",
+        "price": 29
+      },
+      {
+        "title": "Obsidian Tide Systems",
+        "price": 39
+      }
+    ],
+    "open": true
+  }
+}

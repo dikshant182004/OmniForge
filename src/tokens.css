@@ -1,0 +1,143 @@
+/* Obsidian Tide Design System — Single Source of Truth */
+:root {
+  /* Surfaces — 4-tier layered dark system */
+  --bg-page: #0A0D0E;
+  --bg-page-deep: #07090A;
+  --bg-panel: #12171A;
+  --bg-card: #1A2123;
+  --bg-control: #222A2D;
+  --bg-control-deep: #1A2225;
+
+  /* Borders — flat border-driven depth */
+  --border: #2A3335;
+  --border-soft: #232B2D;
+  --border-hover: #3BA6C9;
+
+  /* Text */
+  --text-primary: #F2F5F5;
+  --text-muted: #8A9496;
+  --text-dim: #6B7476;
+
+  /* Accent — single saturated cyan */
+  --accent: #2BC9F1;
+  --accent-hover: #5AD4F5;
+  --accent-cta-bg: #56C1F2;
+  --accent-cta-text: #0A1416;
+
+  /* Rating amber */
+  --rating: #F2C94C;
+
+  /* Tag pills */
+  --tag-bg: #222B2D;
+  --tag-text: #B8C2C4;
+  --tag-border: #2C3537;
+
+  /* Desaturated avatar / logo tile tints */
+  --tile-teal: #1F5F66;
+  --tile-slate: #2E5E8A;
+  --tile-sage: #4A5A52;
+  --tile-steel: #3E5E6E;
+
+  /* Ambient radial glow */
+  --glow: radial-gradient(
+    ellipse 900px 480px at 50% -8%,
+    rgba(22, 68, 74, 0.55) 0%,
+    rgba(22, 68, 74, 0.18) 45%,
+    transparent 70%
+  );
+  --card-halo: 0 0 24px -12px rgba(43, 201, 241, 0.35);
+  --border-width: 1px;
+
+  /* Typography (self-hosted / native stack — 0 CDN calls) */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Per-studio signature accent (defaults to cyan; rotated inside studio views) */
+  --studio-accent: #2BC9F1;
+}
+
+/* Light Derivation (AA-verified on all foreground/background pairs) */
+html:not(.dark) {
+  --bg-page: #F3F6F6;
+  --bg-page-deep: #E8EEEE;
+  --bg-panel: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-control: #EEF2F2;
+  --bg-control-deep: #E3E9E9;
+
+  --border: #DCE4E4;
+  --border-soft: #E8EEEE;
+  --border-hover: #056F96;
+
+  --text-primary: #101A1C;
+  --text-muted: #5A6B6D;
+  --text-dim: #627375;
+
+  --accent: #056F96;
+  --accent-hover: #045979;
+  --accent-cta-bg: #0777A1;
+  --accent-cta-text: #FFFFFF;
+
+  --rating: #946200;
+
+  --tag-bg: #E8EEEE;
+  --tag-text: #4A5A5C;
+  --tag-border: #DCE4E4;
+
+  --glow: radial-gradient(
+    ellipse 900px 480px at 50% -8%,
+    rgba(22, 68, 74, 0.06) 0%,
+    transparent 70%
+  );
+  --card-halo: 0 8px 20px -12px rgba(16, 26, 28, 0.16);
+}
+
+/* High Contrast Derivation (WCAG AAA) */
+html.high-contrast.dark {
+  --bg-page: #000000;
+  --bg-page-deep: #000000;
+  --bg-panel: #050505;
+  --bg-card: #0A0A0A;
+  --bg-control: #141414;
+  --bg-control-deep: #1E1E1E;
+  --border: #FFFFFF;
+  --border-soft: #D4D4D4;
+  --border-hover: #5AD4F5;
+  --text-primary: #FFFFFF;
+  --text-muted: #EAEAEA;
+  --text-dim: #D4D4D4;
+  --accent: #5AD4F5;
+  --accent-cta-bg: #5AD4F5;
+  --accent-cta-text: #000000;
+  --tag-bg: #141414;
+  --tag-text: #FFFFFF;
+  --tag-border: #FFFFFF;
+  --glow: none;
+  --card-halo: none;
+  --border-width: 2px;
+}
+
+html.high-contrast:not(.dark) {
+  --bg-page: #FFFFFF;
+  --bg-page-deep: #FFFFFF;
+  --bg-panel: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-control: #F4F4F5;
+  --bg-control-deep: #E4E4E7;
+  --border: #000000;
+  --border-soft: #27272A;
+  --border-hover: #004E6C;
+  --text-primary: #000000;
+  --text-muted: #141414;
+  --text-dim: #27272A;
+  --accent: #004E6C;
+  --accent-cta-bg: #004E6C;
+  --accent-cta-text: #FFFFFF;
+  --tag-bg: #F4F4F5;
+  --tag-text: #000000;
+  --tag-border: #000000;
+  --glow: none;
+  --card-halo: none;
+  --border-width: 2px;
+}

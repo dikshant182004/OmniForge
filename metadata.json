@@ -1,0 +1,6 @@
+{
+  "name": "OmniForge — Local-First Browser Mega Toolbox",
+  "description": "Every tool you need for files, media, data and documents — working offline, powered by on-device AI, with nothing ever uploaded.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": []
+}
