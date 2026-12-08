@@ -7,7 +7,7 @@ The QA suite runs against a local Vite preview; a public deployment is not requi
 From the repository root:
 
 ```powershell
-npm ci
+npm install
 npm run qa:install
 npm run build
 npm run qa:self-test
