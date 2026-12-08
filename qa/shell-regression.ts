@@ -3,7 +3,6 @@ import path from 'node:path';
 import { spawn, ChildProcess } from 'node:child_process';
 import { chromium, Browser } from 'playwright';
 
-const EXECUTABLE_PATH = '/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell';
 const PORT = 4174;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const OUT_FILE = path.resolve(process.cwd(), 'qa/shell-results.json');
@@ -27,7 +26,7 @@ async function waitForServer(url: string, timeoutMs = 15000) {
 }
 
 async function main() {
-  const server: ChildProcess = spawn('./node_modules/.bin/vite', ['preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1', '--bypass-lock'], {
+  const server: ChildProcess = spawn(process.execPath, [path.resolve(process.cwd(), 'node_modules/vite/bin/vite.js'), 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1', '--bypass-lock'], {
     stdio: 'ignore',
     detached: false,
   });
@@ -39,7 +38,6 @@ async function main() {
     await waitForServer(BASE_URL);
     browser = await chromium.launch({
       headless: true,
-      executablePath: EXECUTABLE_PATH,
       args: ['--no-sandbox', '--disable-dev-shm-usage'],
     });
 
