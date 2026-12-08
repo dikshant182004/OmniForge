@@ -5,7 +5,6 @@ import { chromium, Browser } from 'playwright';
 import { QA_REGISTRY, ToolQaSpec } from './registry';
 import { verifyArtifact } from './verify';
 
-const EXECUTABLE_PATH = '/ms-playwright/chromium_headless_shell-1247/chrome-headless-shell-linux64/chrome-headless-shell';
 const PREVIEW_PORT = 4173;
 const BASE_URL = `http://127.0.0.1:${PREVIEW_PORT}`;
 const FIXTURES_DIR = path.resolve(process.cwd(), 'qa/fixtures');
@@ -239,7 +238,7 @@ async function main() {
 
   if (!fs.existsSync(path.resolve(process.cwd(), 'dist/index.html'))) {
     console.log('dist/ missing — building applet first...');
-    execFileSync('npm', ['run', 'build'], { stdio: 'inherit' });
+    execFileSync(process.execPath, [path.resolve(process.cwd(), 'node_modules/vite/bin/vite.js'), 'build'], { stdio: 'inherit' });
   }
 
   let targets = QA_REGISTRY;
@@ -259,7 +258,7 @@ async function main() {
 
   console.log(`Starting QA harness on ${targets.length} tool(s) (concurrency=${concurrency})...`);
 
-  const server: ChildProcess = spawn('./node_modules/.bin/vite', ['preview', '--port', String(PREVIEW_PORT), '--strictPort', '--host', '127.0.0.1', '--bypass-lock'], {
+  const server: ChildProcess = spawn(process.execPath, [path.resolve(process.cwd(), 'node_modules/vite/bin/vite.js'), 'preview', '--port', String(PREVIEW_PORT), '--strictPort', '--host', '127.0.0.1', '--bypass-lock'], {
     stdio: 'ignore',
     detached: false,
   });
@@ -276,7 +275,6 @@ async function main() {
     await waitForServer(BASE_URL);
     browser = await chromium.launch({
       headless: true,
-      executablePath: EXECUTABLE_PATH,
       args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
     });
 
