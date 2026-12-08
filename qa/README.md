@@ -25,12 +25,11 @@ The runner uses the Chromium browser installed by Playwright and starts Vite thr
 ## Useful targeted runs
 
 ```powershell
-npx tsx qa/run.ts --studio=pdf
 npx tsx qa/run.ts --only=merge-pdf,csv-to-json
 npx tsx qa/run.ts --range=0:25
 ```
 
-Use studio names and tool slugs exactly as they appear in `qa/registry.ts`.
+Use tool slugs exactly as they appear in `qa/registry.ts`.
 
 ## Sharing results for review
 
